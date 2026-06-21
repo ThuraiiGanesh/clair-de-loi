@@ -2,7 +2,7 @@
    CLAIR DE LOI — Public Pages
    Home, Mission, Articles, ArticleView, Contact, Links, 404, Legal Quiz
    =================================================================== */
-import { formatDate, formatCategory, CATEGORIES, SOCIAL_LINKS, LOGO_URL, t, isBookmarked } from './utils.js';
+import { formatDate, formatCategory, CATEGORIES, SOCIAL_LINKS, LOGO_URL, t, isBookmarked, highlightGlossaryTerms, escapeHtml } from './utils.js';
 import { renderArticleCard } from './ui.js';
 
 const LOGO_EXTERNAL = 'https://media.base44.com/images/public/user_69f5970e46da90d039d8c527/808d1a7a2_ClairDeLoiLogo.jpeg';
@@ -288,6 +288,7 @@ export function ArticlesPage(store) {
 
 
 // ─── ARTICLE VIEW PAGE ──────────────────────────────────────────
+// ─── ARTICLE VIEW PAGE ──────────────────────────────────────────
 export function ArticleViewPage(store, params) {
   const article = store.getById(params.id);
 
@@ -336,6 +337,10 @@ export function ArticleViewPage(store, params) {
     </button>
   `;
 
+  // Parse glossary highlights
+  const glossaryTerms = store.getGlossary();
+  const highlightedContent = highlightGlossaryTerms(article.content, glossaryTerms);
+
   const html = `
     <div class="reading-progress" id="reading-progress"></div>
     <section class="section container" style="padding-top: calc(var(--nav-height) + 1rem);">
@@ -355,14 +360,24 @@ export function ArticleViewPage(store, params) {
         <div class="article-view-meta">
           <span>${formatDate(article.published_date)}</span>
           <div class="article-card-meta-divider"></div>
-          <span>${article.author || 'Clair De Loi'}</span>
+          <span><a href="#/author/${encodeURIComponent(article.author || 'Clair De Loi Editorial')}" style="color:var(--crimson); font-weight:600; text-decoration:none;">${article.author || 'Clair De Loi Editorial'}</a></span>
         </div>
         <div class="article-view-separator"></div>
         ${videoHtml}
         <div class="prose">
-          ${article.content}
+          ${highlightedContent}
         </div>
         ${igHtml}
+
+        <!-- Discussion Section -->
+        <div id="comments-container" style="max-width:720px; margin:4rem auto 0; border-top:1px solid var(--warm-2); padding-top:3rem;" class="apple-reveal">
+          <h3 style="font-size:1.35rem; margin-bottom:1.5rem; font-family:var(--font-heading);">Discussion</h3>
+          <div id="comments-list" style="display:flex; flex-direction:column; gap:1.25rem; margin-bottom:2.5rem;">
+            <p style="color:var(--ink-50); font-size:0.9rem;">Loading comments...</p>
+          </div>
+          <div id="comment-form-container"></div>
+        </div>
+
       </div>
     </section>
   `;
@@ -385,7 +400,6 @@ export function ArticleViewPage(store, params) {
     const bookmarkBtn = document.querySelector('.article-view-bookmark-btn');
     if (bookmarkBtn) {
       bookmarkBtn.addEventListener('click', () => {
-        // Delay slightly for the global class-toggling event listener to run first
         setTimeout(() => {
           const isSaved = bookmarkBtn.classList.contains('active');
           const label = bookmarkBtn.querySelector('.bookmark-label-text');
@@ -394,6 +408,143 @@ export function ArticleViewPage(store, params) {
           }
         }, 10);
       });
+    }
+
+    // Glossary Tooltip bindings
+    const highlights = document.querySelectorAll('.glossary-term-highlight');
+    let tooltipEl = null;
+
+    highlights.forEach(span => {
+      span.addEventListener('mouseenter', (e) => {
+        const explanation = span.getAttribute('data-explanation');
+        if (!explanation) return;
+
+        tooltipEl = document.createElement('div');
+        tooltipEl.className = 'cdl-glossary-tooltip';
+        tooltipEl.textContent = explanation;
+        document.body.appendChild(tooltipEl);
+
+        const rect = span.getBoundingClientRect();
+        tooltipEl.style.left = `${rect.left + window.scrollX + (rect.width / 2)}px`;
+        tooltipEl.style.top = `${rect.top + window.scrollY - 8}px`;
+      });
+
+      span.addEventListener('mouseleave', () => {
+        if (tooltipEl) {
+          tooltipEl.remove();
+          tooltipEl = null;
+        }
+      });
+    });
+
+    // Comments list and form logic
+    const commentsList = document.getElementById('comments-list');
+    const formContainer = document.getElementById('comment-form-container');
+    if (commentsList) {
+      loadAndRenderComments(article.id, commentsList);
+    }
+    if (formContainer) {
+      renderCommentForm(article.id, formContainer, commentsList);
+    }
+
+    async function loadAndRenderComments(articleId, listEl) {
+      try {
+        const comments = await store.loadComments(articleId);
+        if (comments.length === 0) {
+          listEl.innerHTML = `<p style="color:var(--ink-50); font-size:0.9rem; font-style:italic;">No comments yet. Be the first to share your thoughts!</p>`;
+          return;
+        }
+        listEl.innerHTML = comments.map(c => {
+          const commentDate = new Date(c.created_at).toLocaleDateString('en-SG', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+          return `
+            <div class="comment-card" style="padding:1.25rem; background:var(--white); border:1px solid var(--warm-2); border-radius:8px; text-align:left; display:flex; gap:1rem; align-items:start;">
+              <div class="comment-avatar" style="width:36px; height:36px; border-radius:50%; background:var(--crimson-10); border:1px solid var(--crimson-30); display:flex; align-items:center; justify-content:center; font-size:0.85rem; font-weight:700; color:var(--crimson); flex-shrink:0;">
+                ${(c.display_name || c.username || 'U').charAt(0).toUpperCase()}
+              </div>
+              <div style="flex:1;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; flex-wrap:wrap; gap:0.5rem;">
+                  <strong style="font-size:0.9rem; color:var(--ink);">${escapeHtml(c.display_name)}</strong>
+                  <span style="font-size:0.75rem; color:var(--ink-50); margin-left:auto;">${commentDate}</span>
+                </div>
+                <p style="font-size:0.9rem; color:var(--ink-80); line-height:1.5; margin:0; white-space:pre-wrap;">${escapeHtml(c.content)}</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        console.error("Failed to load comments:", e);
+        listEl.innerHTML = `<p style="color:var(--error); font-size:0.9rem;">Failed to load comments.</p>`;
+      }
+    }
+
+    function renderCommentForm(articleId, container, listEl) {
+      if (!store.isAuthenticated()) {
+        container.innerHTML = `
+          <div style="padding:1.5rem; background:var(--warm-1); border-radius:8px; text-align:center; border:1px solid var(--warm-2);">
+            <p style="font-size:0.9rem; color:var(--ink-70); margin:0;">
+              Want to join the conversation? <a href="#/login" style="color:var(--crimson); font-weight:600; text-decoration:underline;">Sign in</a> to post a comment.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <form id="article-comment-form" style="display:flex; flex-direction:column; gap:0.75rem;">
+          <div style="display:flex; gap:1rem; align-items:start;">
+            <div class="comment-avatar" style="width:36px; height:36px; border-radius:50%; background:var(--crimson-10); border:1px solid var(--crimson-30); display:flex; align-items:center; justify-content:center; font-size:0.85rem; font-weight:700; color:var(--crimson); flex-shrink:0;">
+              ${(store.currentUser?.display_name || store.currentUser?.username || 'U').charAt(0).toUpperCase()}
+            </div>
+            <div style="flex:1;">
+              <textarea id="comment-textarea" class="form-input" required placeholder="Share your thoughts on this article..." style="width:100%; min-height:80px; padding:0.75rem; border:1px solid var(--warm-3); border-radius:6px; font-size:0.9rem; resize:vertical; background:var(--white);"></textarea>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary btn-sm" style="padding:0.4rem 1rem; border-radius:4px; font-size:0.8rem; display:inline-flex; align-items:center; gap:0.5rem;">
+              Post Comment
+            </button>
+          </div>
+        </form>
+      `;
+
+      const form = document.getElementById('article-comment-form');
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const textEl = document.getElementById('comment-textarea');
+          const content = textEl.value.trim();
+          if (!content) return;
+
+          const submitBtn = form.querySelector('button[type="submit"]');
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Posting...';
+
+          try {
+            const result = await store.submitComment(articleId, content);
+            const { showToast } = window.__cdl_utils || {};
+            
+            if (result.status === 'approved') {
+              if (showToast) showToast('Comment posted successfully!');
+              await loadAndRenderComments(articleId, listEl);
+            } else {
+              if (showToast) showToast('Comment submitted for moderation.', 'info');
+            }
+            textEl.value = '';
+          } catch (err) {
+            const { showToast } = window.__cdl_utils || {};
+            if (showToast) showToast(err.message || 'Failed to submit comment.', 'error');
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Post Comment';
+          }
+        });
+      }
     }
   }
 
@@ -910,6 +1061,63 @@ export function QuizPage(store) {
     window.__cdl_store = store;
     renderWelcome();
   }
+
+  return { html, init };
+}
+
+// ─── AUTHOR PROFILE PAGE ─────────────────────────────────────────
+export function AuthorProfilePage(store, params) {
+  const authorName = decodeURIComponent(params.name);
+  const articles = store.getPublished().filter(a => a.author && a.author.toLowerCase() === authorName.toLowerCase());
+
+  const articleListHtml = articles.length === 0
+    ? `<div style="grid-column:1/-1; padding:3rem; text-align:center; color:var(--ink-50); border: 1px dashed var(--warm-3); border-radius:8px;">
+         No articles found written by this author.
+       </div>`
+    : `<div class="grid-3 grid-stagger" style="margin-top:2rem;">
+         ${articles.map(a => renderArticleCard(a)).join('')}
+       </div>`;
+
+  let bio = 'Contributor at Clair De Loi, writing about legal reform, public policy, and constitutional law.';
+  if (authorName.includes('Editorial')) {
+    bio = 'The official voice of Clair De Loi. Providing curated, peer-reviewed legal essays, explainers, and society updates.';
+  }
+
+  const html = `
+    <section class="section container" style="padding-top: calc(var(--nav-height) + 2rem); min-height: 80vh;">
+      <div style="max-width: 900px; margin: 0 auto;">
+        
+        <a href="#/articles" class="article-view-back" style="margin-bottom: 2.5rem;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          ${t('back_to_articles')}
+        </a>
+
+        <!-- Author Card -->
+        <div class="apple-reveal" style="background:var(--white); border:1px solid var(--warm-2); border-radius:12px; padding:2.5rem 2rem; display:flex; gap:2rem; align-items:center; margin-bottom:3.5rem; box-shadow:var(--shadow-sm); flex-wrap:wrap;">
+          <div style="width:100px; height:100px; border-radius:50%; background:var(--crimson-10); border:2px solid var(--crimson); display:flex; align-items:center; justify-content:center; font-size:2.5rem; font-weight:700; color:var(--crimson); flex-shrink:0;">
+            ${authorName.charAt(0).toUpperCase()}
+          </div>
+          <div style="flex:1; min-width:240px;">
+            <span style="font-size:0.75rem; font-weight:600; text-transform:uppercase; letter-spacing:0.15em; color:var(--crimson); display:block; margin-bottom:0.25rem;">Author Profile</span>
+            <h1 style="font-size:1.75rem; margin-bottom:0.75rem; line-height:1.2;">${authorName}</h1>
+            <p style="color:var(--ink-70); font-size:0.95rem; line-height:1.6; margin-bottom:1rem; max-width:600px;">${bio}</p>
+            <div style="display:flex; gap:1rem; font-size:0.8rem; color:var(--ink-50);">
+              <span>📝 ${articles.length} Article${articles.length === 1 ? '' : 's'}</span>
+              <span>📍 Singapore</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="apple-reveal" style="transition-delay:0.1s;">
+          <h2 style="font-size:1.5rem; font-family:var(--font-heading);">Articles by ${authorName}</h2>
+          ${articleListHtml}
+        </div>
+
+      </div>
+    </section>
+  `;
+
+  function init() {}
 
   return { html, init };
 }

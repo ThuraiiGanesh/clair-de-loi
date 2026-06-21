@@ -22,12 +22,15 @@ def get_connection():
 def create_tables(conn):
     cursor = conn.cursor()
 
-    # Users table (Admin accounts)
+    # Users table (Admin and Reader accounts)
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            display_name TEXT NOT NULL,
             password_hash TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('admin', 'editor', 'writer', 'user')),
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -79,12 +82,61 @@ def create_tables(conn):
         )
     ''')
 
+    # Glossary table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS glossary (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            term TEXT UNIQUE NOT NULL,
+            explanation TEXT NOT NULL
+        )
+    ''')
+
+    # Newsletter subscribers table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT UNIQUE NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # Comments table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS comments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            article_id TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('pending', 'approved', 'rejected')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    ''')
+
+    # Quiz attempts table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS quiz_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            difficulty TEXT NOT NULL CHECK(difficulty IN ('easy', 'medium', 'hard')),
+            score INTEGER NOT NULL,
+            total_questions INTEGER NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    ''')
+
     # Create indexes
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_articles_slug ON articles(slug)')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_articles_published ON articles(is_published)')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_articles_featured ON articles(is_featured)')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_contacts_date ON contacts(created_at)')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_quiz_difficulty ON quiz_questions(difficulty)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_comments_article ON comments(article_id)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_comments_status ON comments(status)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user ON quiz_attempts(user_id)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_glossary_term ON glossary(term)')
 
     conn.commit()
     print("[OK] Tables created successfully.")
@@ -98,8 +150,8 @@ def seed_data(conn):
     if cursor.fetchone()[0] == 0:
         admin_hash = generate_password_hash('clairdeloi2026', method='pbkdf2:sha256')
         cursor.execute(
-            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
-            ('admin', admin_hash)
+            "INSERT INTO users (username, email, display_name, password_hash, role) VALUES (?, ?, ?, ?, ?)",
+            ('admin', 'admin@clairdeloi.com', 'Administrator', admin_hash, 'admin')
         )
         print("[OK] Admin account seeded: admin / clairdeloi2026")
 
@@ -368,6 +420,24 @@ def seed_data(conn):
                 (q['text'], q['difficulty'], q['explanation'], q['recommendation_article_id'], q['options'], q['correct_answer'])
             )
         print(f"[OK] {len(quiz_questions)} quiz questions seeded.")
+
+    # Seed Glossary Terms
+    cursor.execute("SELECT COUNT(*) FROM glossary")
+    if cursor.fetchone()[0] == 0:
+        glossary_terms = [
+            ('invitation to treat', 'An expression of willingness to negotiate. It invites another party to make an offer, but cannot be accepted directly to form a contract (e.g., goods displayed on shelves).'),
+            ('mens rea', 'Latin for "guilty mind". The mental element of an offence (such as intent, knowledge, or recklessness) that must be proved alongside the physical act (actus reus).'),
+            ('tort', 'A civil wrong (such as negligence, defamation, or trespass) that causes harm or loss, resulting in legal liability for the person who commits the act.'),
+            ('copyright', 'An exclusive legal right granted to creators of original works (literary, artistic, musical, etc.) protecting how the ideas are expressed.'),
+            ('defamation', 'The communication of a false statement that harms the reputation of an individual or organization (written as libel, or spoken as slander).'),
+            ('judiciary', 'The branch of government (courts) responsible for interpreting laws and administering justice independently.')
+        ]
+        for term, explanation in glossary_terms:
+            cursor.execute(
+                "INSERT INTO glossary (term, explanation) VALUES (?, ?)",
+                (term, explanation)
+            )
+        print(f"[OK] {len(glossary_terms)} glossary terms seeded.")
 
     conn.commit()
 

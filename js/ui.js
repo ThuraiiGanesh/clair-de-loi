@@ -7,7 +7,7 @@ import { LOGO_URL, SOCIAL_LINKS, formatDate, formatCategory, t, getLang, setLang
 const LOGO_EXTERNAL = 'https://media.base44.com/images/public/user_69f5970e46da90d039d8c527/808d1a7a2_ClairDeLoiLogo.jpeg';
 
 // ─── HEADER ──────────────────────────────────────────────────────
-export function renderHeader(currentPath) {
+export function renderHeader(currentPath, store) {
   const navItems = [
     { key: 'home', path: '/' },
     { key: 'mission', path: '/mission' },
@@ -23,6 +23,23 @@ export function renderHeader(currentPath) {
 
   const currentLang = getLang().toUpperCase();
 
+  let authLinks = '';
+  let mobileAuthLinks = '';
+  if (store && store.isAuthenticated()) {
+    const isStaff = store.isAdminOrEditorOrWriter();
+    authLinks = `
+      <a href="#/profile" class="nav-link ${isActive('/profile') ? 'active' : ''}">${store.currentUser ? store.currentUser.display_name : 'Profile'}</a>
+      ${isStaff ? `<a href="#/admin" class="nav-link" style="color: var(--crimson); font-weight: bold;">Portal</a>` : ''}
+    `;
+    mobileAuthLinks = `
+      <a href="#/profile" class="mobile-nav-link ${isActive('/profile') ? 'active' : ''}">My Profile</a>
+      ${isStaff ? `<a href="#/admin" class="mobile-nav-link" style="color: var(--crimson); font-weight: bold;">Admin Portal</a>` : ''}
+    `;
+  } else {
+    authLinks = `<a href="#/login" class="nav-link ${isActive('/login') ? 'active' : ''}">Sign In</a>`;
+    mobileAuthLinks = `<a href="#/login" class="mobile-nav-link ${isActive('/login') ? 'active' : ''}">Sign In</a>`;
+  }
+
   return `
     <header class="site-header" id="site-header">
       <nav class="nav-inner">
@@ -34,6 +51,7 @@ export function renderHeader(currentPath) {
           ${navItems.map(item => `
             <a href="#${item.path}" class="nav-link ${isActive(item.path) ? 'active' : ''}">${t(item.key)}</a>
           `).join('')}
+          ${authLinks}
           
           <!-- Desktop Language Dropdown -->
           <div class="lang-switcher">
@@ -57,6 +75,7 @@ export function renderHeader(currentPath) {
         ${navItems.map(item => `
           <a href="#${item.path}" class="mobile-nav-link ${isActive(item.path) ? 'active' : ''}">${t(item.key)}</a>
         `).join('')}
+        ${mobileAuthLinks}
         <a href="#/links" class="mobile-nav-link" style="font-size:1.25rem; color: var(--crimson);">${t('link_hub')}</a>
         
         <!-- Mobile Language Selector Pills -->
@@ -138,6 +157,7 @@ export function bindHeaderEvents() {
 
 
 // ─── FOOTER ──────────────────────────────────────────────────────
+// ─── FOOTER ──────────────────────────────────────────────────────
 export function renderFooter() {
   const year = new Date().getFullYear();
   return `
@@ -173,6 +193,18 @@ export function renderFooter() {
               LinkedIn
             </a>
           </div>
+          <div class="footer-newsletter-col">
+            <h4 class="footer-heading">Newsletter Alerts</h4>
+            <p style="font-size:0.8rem; color:rgba(255,255,255,0.7); line-height:1.45; margin-bottom:1rem;">
+              Subscribe to receive notifications when we release new articles.
+            </p>
+            <form id="footer-newsletter-form" style="display:flex; gap:0.5rem; flex-direction:column;">
+              <input type="email" id="newsletter-email" required placeholder="your@email.com" style="padding:0.5rem 0.75rem; border:1px solid rgba(255,255,255,0.3); border-radius:4px; font-size:0.8rem; background:rgba(255,255,255,0.1); color:var(--white); height:38px; width:100%;">
+              <button type="submit" class="btn btn-outline btn-sm" style="height:38px; border-radius:4px; font-size:0.8rem; font-weight:600; background:var(--white); color:var(--crimson); border-color:var(--white); display:flex; align-items:center; justify-content:center; transition:all 0.3s;">
+                Subscribe
+              </button>
+            </form>
+          </div>
         </div>
         <div class="footer-bottom">
           &copy; ${year} Clair De Loi. All rights reserved.
@@ -180,6 +212,40 @@ export function renderFooter() {
       </div>
     </footer>
   `;
+}
+
+export function bindFooterEvents(store) {
+  const form = document.getElementById('footer-newsletter-form');
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById('newsletter-email');
+      const email = emailInput.value.trim();
+      if (!email) return;
+
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      const originalText = submitBtn.textContent;
+      submitBtn.textContent = 'Subscribing...';
+
+      try {
+        const res = await store.subscribeNewsletter(email);
+        const { showToast } = window.__cdl_utils || {};
+        if (res.success) {
+          if (showToast) showToast('Subscribed successfully! Thank you.', 'success');
+          emailInput.value = '';
+        } else {
+          if (showToast) showToast(res.error || 'Subscription failed.', 'error');
+        }
+      } catch (err) {
+        const { showToast } = window.__cdl_utils || {};
+        if (showToast) showToast('An error occurred. Please try again.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+    });
+  }
 }
 
 

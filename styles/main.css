@@ -2640,3 +2640,124 @@ textarea.form-input {
   box-shadow: var(--shadow-md) !important;
 }
 
+/* Unified Auth and User Profile Styles */
+.auth-tab-btn:hover {
+  color: var(--crimson) !important;
+}
+.auth-tab-btn:focus {
+  outline: none;
+}
+.login-success {
+  background: rgba(45, 138, 78, 0.08);
+  border: 1px solid var(--success);
+  color: var(--success);
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+@media (max-width: 768px) {
+  .grid-layout {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ===================================================================
+   NEW STYLES — Glossary, Comments, Badges, & Newsletter Alerts
+   =================================================================== */
+
+/* Interactive glossary highlight */
+.glossary-term-highlight {
+  border-bottom: 2px dotted var(--crimson);
+  cursor: help;
+  transition: all 0.2s var(--ease-smooth);
+  font-weight: 500;
+}
+
+.glossary-term-highlight:hover {
+  color: var(--crimson);
+  background: var(--crimson-10);
+}
+
+/* Elegant glossary tooltip card */
+.cdl-glossary-tooltip {
+  position: absolute;
+  z-index: 1000;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--warm-3);
+  border-radius: 8px;
+  padding: 0.85rem 1.15rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  max-width: 260px;
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  margin-top: -6px;
+  animation: cdl-tooltip-fade 0.25s var(--ease-out);
+  font-family: var(--font-body);
+}
+
+@keyframes cdl-tooltip-fade {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -95%);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%);
+  }
+}
+
+/* Discussion comment card hover interactions */
+.comment-card {
+  box-shadow: var(--shadow-xs);
+  transition: transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+}
+
+.comment-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Quiz achievements badge hover animations */
+.achievement-card {
+  transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out), border-color 0.3s var(--ease-out);
+}
+
+.achievement-card.unlocked:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--crimson-50) !important;
+}
+
+/* Footer layout updates for newsletteralerts column */
+.footer-grid {
+  grid-template-columns: 2fr 1fr 1fr 1.5fr !important;
+}
+
+@media (max-width: 992px) {
+  .footer-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 2rem !important;
+  }
+  .footer-newsletter-col {
+    grid-column: span 2;
+    margin-top: 1rem;
+    max-width: 400px;
+  }
+}
+
+@media (max-width: 600px) {
+  .footer-grid {
+    grid-template-columns: 1fr !important;
+    gap: 1.5rem !important;
+  }
+  .footer-newsletter-col {
+    grid-column: span 1;
+    margin-top: 0;
+    max-width: 100%;
+  }
+}
+

@@ -245,9 +245,19 @@ export function initAnimations() {
 export class ArticleStore {
   constructor() {
     this.articles = [];
+    this.glossaryTerms = [];
     this.authenticated = false;
+    this.currentUser = null;
     this.KEY = 'cdl_articles';
     this.AUTH_KEY = 'cdl_admin_auth';
+    this.USER_KEY = 'cdl_current_user';
+    try {
+      this.currentUser = JSON.parse(sessionStorage.getItem(this.USER_KEY) || 'null');
+      this.authenticated = sessionStorage.getItem(this.AUTH_KEY) === 'true';
+    } catch (e) {
+      this.currentUser = null;
+      this.authenticated = false;
+    }
   }
 
   async load() {
@@ -267,6 +277,12 @@ export class ArticleStore {
         this.articles = this.getLocalSeedArticles();
         localStorage.setItem(this.KEY, JSON.stringify(this.articles));
       }
+    }
+
+    try {
+      await this.loadGlossary();
+    } catch (e) {
+      console.warn("Failed to load glossary in load()", e);
     }
   }
 
@@ -301,17 +317,38 @@ export class ArticleStore {
       if (res.ok) {
         const data = await res.json();
         this.authenticated = data.authenticated;
+        if (this.authenticated) {
+          this.currentUser = {
+            username: data.username,
+            role: data.role,
+            display_name: data.display_name
+          };
+          sessionStorage.setItem(this.USER_KEY, JSON.stringify(this.currentUser));
+        } else {
+          this.currentUser = null;
+          sessionStorage.removeItem(this.USER_KEY);
+        }
         sessionStorage.setItem(this.AUTH_KEY, this.authenticated ? 'true' : 'false');
       }
     } catch (e) {
       console.warn("Auth check request failed. Falling back to sessionStorage.", e);
       this.authenticated = sessionStorage.getItem(this.AUTH_KEY) === 'true';
+      if (this.authenticated) {
+        this.currentUser = JSON.parse(sessionStorage.getItem(this.USER_KEY) || 'null');
+      } else {
+        this.currentUser = null;
+      }
     }
     return this.authenticated;
   }
 
   isAuthenticated() {
     return this.authenticated || sessionStorage.getItem(this.AUTH_KEY) === 'true';
+  }
+
+  isAdminOrEditorOrWriter() {
+    if (!this.isAuthenticated() || !this.currentUser) return false;
+    return ['admin', 'editor', 'writer'].includes(this.currentUser.role);
   }
 
   async login(username, password) {
@@ -322,8 +359,15 @@ export class ArticleStore {
         body: JSON.stringify({ username, password })
       });
       if (res.ok) {
+        const data = await res.json();
         this.authenticated = true;
+        this.currentUser = {
+          username: username.includes('@') ? (data.username || username) : username,
+          role: data.role,
+          display_name: data.display_name
+        };
         sessionStorage.setItem(this.AUTH_KEY, 'true');
+        sessionStorage.setItem(this.USER_KEY, JSON.stringify(this.currentUser));
         return true;
       }
     } catch (e) {
@@ -333,10 +377,34 @@ export class ArticleStore {
     // Fallback credentials for standalone client-side execution
     if (username === 'admin' && password === 'clairdeloi2026') {
       this.authenticated = true;
+      this.currentUser = {
+        username: 'admin',
+        role: 'admin',
+        display_name: 'Administrator'
+      };
       sessionStorage.setItem(this.AUTH_KEY, 'true');
+      sessionStorage.setItem(this.USER_KEY, JSON.stringify(this.currentUser));
       return true;
     }
     return false;
+  }
+
+  async register(username, email, display_name, password) {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, display_name, password })
+      });
+      if (res.ok) {
+        return { success: true };
+      }
+      const data = await res.json();
+      return { success: false, error: data.error || 'Registration failed' };
+    } catch (e) {
+      console.error("Register request failed:", e);
+      return { success: false, error: 'Connection error' };
+    }
   }
 
   async logout() {
@@ -346,7 +414,9 @@ export class ArticleStore {
       console.warn("Logout request failed.", e);
     }
     this.authenticated = false;
+    this.currentUser = null;
     sessionStorage.removeItem(this.AUTH_KEY);
+    sessionStorage.removeItem(this.USER_KEY);
   }
 
   getPublished() {
@@ -544,6 +614,157 @@ export class ArticleStore {
       console.error("Bulk action failed:", e);
     }
     return false;
+  }
+
+  // ─── GLOSSARY API ────────────────────────────────────────────────
+  async loadGlossary() {
+    try {
+      const res = await fetch('/api/glossary');
+      if (res.ok) {
+        this.glossaryTerms = await res.json();
+      }
+    } catch (e) {
+      console.warn("Failed to load glossary from API.", e);
+      this.glossaryTerms = [];
+    }
+  }
+
+  getGlossary() {
+    return this.glossaryTerms;
+  }
+
+  async createGlossary(term, explanation) {
+    const res = await fetch('/api/glossary/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ term, explanation })
+    });
+    if (res.ok) {
+      await this.loadGlossary();
+      return await res.json();
+    }
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to create term');
+  }
+
+  async updateGlossary(id, term, explanation) {
+    const res = await fetch(`/api/glossary/admin/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ term, explanation })
+    });
+    if (res.ok) {
+      await this.loadGlossary();
+      return await res.json();
+    }
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to update term');
+  }
+
+  async deleteGlossary(id) {
+    const res = await fetch(`/api/glossary/admin/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      await this.loadGlossary();
+      return true;
+    }
+    return false;
+  }
+
+  // ─── NEWSLETTER API ────────────────────────────────────────────────
+  async subscribeNewsletter(email) {
+    const res = await fetch('/api/newsletter/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    if (res.ok) return { success: true };
+    const err = await res.json();
+    return { success: false, error: err.error || 'Failed to subscribe' };
+  }
+
+  async loadNewsletterSubscribers() {
+    const res = await fetch('/api/newsletter/admin');
+    if (res.ok) return await res.json();
+    return [];
+  }
+
+  async deleteNewsletterSubscriber(id) {
+    const res = await fetch(`/api/newsletter/admin/${id}`, { method: 'DELETE' });
+    return res.ok;
+  }
+
+  // ─── COMMENTS API ──────────────────────────────────────────────────
+  async loadComments(articleId) {
+    const res = await fetch(`/api/articles/${articleId}/comments`);
+    if (res.ok) return await res.json();
+    return [];
+  }
+
+  async submitComment(articleId, content) {
+    const res = await fetch(`/api/articles/${articleId}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    if (res.ok) return await res.json();
+    const err = await res.json();
+    throw new Error(err.error || 'Failed to submit comment');
+  }
+
+  async loadAllCommentsAdmin() {
+    const res = await fetch('/api/admin/comments');
+    if (res.ok) return await res.json();
+    return [];
+  }
+
+  async moderateComment(id, status) {
+    const res = await fetch(`/api/admin/comments/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    return res.ok;
+  }
+
+  async deleteComment(id) {
+    const res = await fetch(`/api/admin/comments/${id}`, { method: 'DELETE' });
+    return res.ok;
+  }
+
+  // ─── QUIZ ATTEMPTS API ─────────────────────────────────────────────
+  async submitQuizAttempt(difficulty, score, totalQuestions) {
+    try {
+      if (!this.isAuthenticated()) return;
+      const res = await fetch('/api/quiz/attempt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ difficulty, score, total_questions: totalQuestions })
+      });
+      return res.ok;
+    } catch (e) {
+      console.error("Failed to submit quiz attempt:", e);
+    }
+    return false;
+  }
+
+  async loadMyQuizAttempts() {
+    try {
+      const res = await fetch('/api/quiz/my-attempts');
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.error("Failed to load my attempts:", e);
+    }
+    return [];
+  }
+
+  async loadQuizLeaderboard() {
+    try {
+      const res = await fetch('/api/quiz/leaderboard');
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.error("Failed to load leaderboard:", e);
+    }
+    return [];
   }
 }
 
@@ -1079,4 +1300,74 @@ export const TRANSLATIONS = {
             localStorage.setItem('cdl_lang', lang);
             window.location.reload();
           }
+        }
+
+        export function highlightGlossaryTerms(html, terms) {
+          if (!terms || terms.length === 0 || !html) return html;
+          
+          const tempDiv = document.createElement('div');
+          tempDiv.innerHTML = html;
+
+          const walk = document.createTreeWalker(tempDiv, NodeFilter.SHOW_TEXT, null, false);
+          let node;
+          const nodesToReplace = [];
+
+          while (node = walk.nextNode()) {
+            let parent = node.parentNode;
+            let skip = false;
+            while (parent && parent !== tempDiv) {
+              if (parent.tagName === 'A' || parent.classList.contains('glossary-term') || parent.tagName === 'SCRIPT' || parent.tagName === 'STYLE' || parent.tagName === 'BUTTON' || parent.tagName === 'INPUT' || parent.tagName === 'TEXTAREA') {
+                skip = true;
+                break;
+              }
+              parent = parent.parentNode;
+            }
+            if (skip) continue;
+
+            let text = node.nodeValue;
+            let hasMatch = false;
+            for (const item of terms) {
+              const termEscaped = item.term.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+              const regex = new RegExp('\\b(' + termEscaped + ')\\b', 'gi');
+              if (regex.test(text)) {
+                hasMatch = true;
+                break;
+              }
+            }
+            if (hasMatch) {
+              nodesToReplace.push(node);
+            }
+          }
+
+          nodesToReplace.forEach(textNode => {
+            let text = textNode.nodeValue;
+            const sortedTerms = [...terms].sort((a, b) => b.term.length - a.term.length);
+            const termPatterns = sortedTerms.map(t => t.term.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'));
+            const regex = new RegExp('\\b(' + termPatterns.join('|') + ')\\b', 'gi');
+            const parts = text.split(regex);
+            
+            if (parts.length > 1) {
+              const fragment = document.createDocumentFragment();
+              parts.forEach((part, index) => {
+                if (index % 2 === 1) {
+                  const matchedLower = part.toLowerCase();
+                  const termObj = sortedTerms.find(t => t.term.toLowerCase() === matchedLower);
+                  const span = document.createElement('span');
+                  span.className = 'glossary-term-highlight';
+                  span.textContent = part;
+                  if (termObj) {
+                    span.setAttribute('data-explanation', termObj.explanation);
+                  }
+                  fragment.appendChild(span);
+                } else {
+                  if (part) {
+                    fragment.appendChild(document.createTextNode(part));
+                  }
+                }
+              });
+              textNode.parentNode.replaceChild(fragment, textNode);
+            }
+          });
+
+          return tempDiv.innerHTML;
         }

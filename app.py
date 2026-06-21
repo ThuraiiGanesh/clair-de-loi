@@ -47,7 +47,7 @@ def get_db():
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if not session.get('authenticated'):
+        if not session.get('authenticated') or session.get('role') not in ('admin', 'editor', 'writer'):
             return jsonify({'error': 'Unauthorized access'}), 401
         return f(*args, **kwargs)
     return decorated_function
@@ -70,25 +70,81 @@ def send_static(path):
     return send_from_directory(os.path.join(BASE_DIR, 'static'), path)
 
 # ─── AUTHENTICATION API ────────────────────────────────────────────
+@app.route('/api/auth/register', methods=['POST'])
+def register():
+    data = request.json or {}
+    username = data.get('username', '').strip()
+    email = data.get('email', '').strip()
+    display_name = data.get('display_name', '').strip()
+    password = data.get('password', '')
+
+    if not username or not email or not display_name or not password:
+        return jsonify({'error': 'All fields are required'}), 400
+
+    if len(username) < 3:
+        return jsonify({'error': 'Username must be at least 3 characters'}), 400
+    if '@' not in email or '.' not in email:
+        return jsonify({'error': 'Invalid email address'}), 400
+    if len(password) < 6:
+        return jsonify({'error': 'Password must be at least 6 characters'}), 400
+
+    conn = get_db()
+    try:
+        existing = conn.execute(
+            "SELECT id FROM users WHERE username = ? OR email = ?",
+            (username, email)
+        ).fetchone()
+        if existing:
+            conn.close()
+            return jsonify({'error': 'Username or email already registered'}), 400
+
+        from werkzeug.security import generate_password_hash
+        pwd_hash = generate_password_hash(password, method='pbkdf2:sha256')
+        
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO users (username, email, display_name, password_hash, role) VALUES (?, ?, ?, ?, 'user')",
+            (username, email, display_name, pwd_hash)
+        )
+        conn.commit()
+        new_id = cursor.lastrowid
+        user = conn.execute("SELECT id, username, email, display_name, role FROM users WHERE id = ?", (new_id,)).fetchone()
+        conn.close()
+        return jsonify(dict(user)), 201
+    except Exception as e:
+        conn.close()
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/api/auth/login', methods=['POST'])
 def login():
     data = request.json or {}
-    username = data.get('username', '').strip()
+    username_or_email = data.get('username', '').strip()
     password = data.get('password', '')
 
-    if not username or not password:
+    if not username_or_email or not password:
         return jsonify({'error': 'Missing credentials'}), 400
 
     conn = get_db()
-    user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    user = conn.execute(
+        "SELECT * FROM users WHERE username = ? OR email = ?",
+        (username_or_email, username_or_email)
+    ).fetchone()
     conn.close()
 
     if user and check_password_hash(user['password_hash'], password):
         session['authenticated'] = True
-        session['username'] = username
-        return jsonify({'success': True, 'message': 'Logged in successfully'})
+        session['user_id'] = user['id']
+        session['username'] = user['username']
+        session['role'] = user['role']
+        session['display_name'] = user['display_name']
+        return jsonify({
+            'success': True,
+            'message': 'Logged in successfully',
+            'role': user['role'],
+            'display_name': user['display_name']
+        })
     
-    return jsonify({'error': 'Invalid username or password'}), 401
+    return jsonify({'error': 'Invalid credentials'}), 401
 
 @app.route('/api/auth/logout', methods=['POST'])
 def logout():
@@ -97,14 +153,21 @@ def logout():
 
 @app.route('/api/auth/check', methods=['GET'])
 def check_auth():
-    return jsonify({'authenticated': session.get('authenticated', False)})
+    return jsonify({
+        'authenticated': session.get('authenticated', False),
+        'username': session.get('username'),
+        'role': session.get('role'),
+        'display_name': session.get('display_name')
+    })
 
 # ─── ARTICLES API ──────────────────────────────────────────────────
 @app.route('/api/articles', methods=['GET'])
 def get_articles():
     conn = get_db()
+    local_date = datetime.now().strftime('%Y-%m-%d')
     articles = conn.execute(
-        "SELECT * FROM articles WHERE is_published = 1 ORDER BY published_date DESC"
+        "SELECT * FROM articles WHERE is_published = 1 AND (published_date <= ? OR published_date IS NULL OR published_date = '') ORDER BY published_date DESC",
+        (local_date,)
     ).fetchall()
     conn.close()
     return jsonify([dict(a) for a in articles])
@@ -392,6 +455,11 @@ def get_admin_stats():
     articles = conn.execute("SELECT category, is_published, is_featured, instagram_link FROM articles").fetchall()
     contacts = conn.execute("SELECT created_at FROM contacts ORDER BY created_at DESC").fetchall()
     quiz_count = conn.execute("SELECT COUNT(*) FROM quiz_questions").fetchone()[0]
+    
+    comments_total = conn.execute("SELECT COUNT(*) FROM comments").fetchone()[0]
+    comments_pending = conn.execute("SELECT COUNT(*) FROM comments WHERE status = 'pending'").fetchone()[0]
+    subs_total = conn.execute("SELECT COUNT(*) FROM newsletter_subscribers").fetchone()[0]
+    quiz_attempts_total = conn.execute("SELECT COUNT(*) FROM quiz_attempts").fetchone()[0]
     conn.close()
 
     # Category distribution
@@ -409,8 +477,256 @@ def get_admin_stats():
         },
         'categories': cat_counts,
         'contacts_total': len(contacts),
-        'quiz_questions_total': quiz_count
+        'quiz_questions_total': quiz_count,
+        'comments_total': comments_total,
+        'comments_pending': comments_pending,
+        'subscribers_total': subs_total,
+        'quiz_attempts_total': quiz_attempts_total
     })
+
+# ─── GLOSSARY API ──────────────────────────────────────────────────
+@app.route('/api/glossary', methods=['GET'])
+def get_glossary():
+    conn = get_db()
+    terms = conn.execute("SELECT * FROM glossary ORDER BY term ASC").fetchall()
+    conn.close()
+    return jsonify([dict(t) for t in terms])
+
+@app.route('/api/glossary/admin', methods=['POST'])
+@login_required
+def create_glossary_term():
+    data = request.json or {}
+    term = data.get('term', '').strip().lower()
+    explanation = data.get('explanation', '').strip()
+    if not term or not explanation:
+        return jsonify({'error': 'Term and explanation are required'}), 400
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO glossary (term, explanation) VALUES (?, ?)", (term, explanation))
+        conn.commit()
+        new_id = cursor.lastrowid
+        term_row = conn.execute("SELECT * FROM glossary WHERE id = ?", (new_id,)).fetchone()
+        conn.close()
+        return jsonify(dict(term_row)), 201
+    except sqlite3.IntegrityError:
+        conn.close()
+        return jsonify({'error': 'Term already exists'}), 400
+
+@app.route('/api/glossary/admin/<int:id>', methods=['PUT'])
+@login_required
+def update_glossary_term(id):
+    data = request.json or {}
+    term = data.get('term', '').strip().lower()
+    explanation = data.get('explanation', '').strip()
+    if not term or not explanation:
+        return jsonify({'error': 'Term and explanation are required'}), 400
+    conn = get_db()
+    try:
+        conn.execute("UPDATE glossary SET term = ?, explanation = ? WHERE id = ?", (term, explanation, id))
+        conn.commit()
+        term_row = conn.execute("SELECT * FROM glossary WHERE id = ?", (id,)).fetchone()
+        conn.close()
+        if not term_row:
+            return jsonify({'error': 'Term not found'}), 404
+        return jsonify(dict(term_row))
+    except sqlite3.IntegrityError:
+        conn.close()
+        return jsonify({'error': 'Term already exists'}), 400
+
+@app.route('/api/glossary/admin/<int:id>', methods=['DELETE'])
+@login_required
+def delete_glossary_term(id):
+    conn = get_db()
+    existing = conn.execute("SELECT id FROM glossary WHERE id = ?", (id,)).fetchone()
+    if not existing:
+        conn.close()
+        return jsonify({'error': 'Term not found'}), 404
+    conn.execute("DELETE FROM glossary WHERE id = ?", (id,))
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True, 'message': 'Glossary term deleted'})
+
+# ─── NEWSLETTER API ────────────────────────────────────────────────
+@app.route('/api/newsletter/subscribe', methods=['POST'])
+def newsletter_subscribe():
+    data = request.json or {}
+    email = data.get('email', '').strip()
+    if not email or '@' not in email or '.' not in email:
+        return jsonify({'error': 'Invalid email address'}), 400
+    conn = get_db()
+    try:
+        conn.execute("INSERT INTO newsletter_subscribers (email) VALUES (?)", (email,))
+        conn.commit()
+        conn.close()
+        return jsonify({'success': True, 'message': 'Subscribed successfully'}), 201
+    except sqlite3.IntegrityError:
+        conn.close()
+        return jsonify({'error': 'Email already subscribed'}), 400
+
+@app.route('/api/newsletter/admin', methods=['GET'])
+@login_required
+def get_newsletter_subscribers():
+    conn = get_db()
+    subs = conn.execute("SELECT * FROM newsletter_subscribers ORDER BY created_at DESC").fetchall()
+    conn.close()
+    return jsonify([dict(s) for s in subs])
+
+@app.route('/api/newsletter/admin/<int:id>', methods=['DELETE'])
+@login_required
+def delete_newsletter_subscriber(id):
+    conn = get_db()
+    existing = conn.execute("SELECT id FROM newsletter_subscribers WHERE id = ?", (id,)).fetchone()
+    if not existing:
+        conn.close()
+        return jsonify({'error': 'Subscriber not found'}), 404
+    conn.execute("DELETE FROM newsletter_subscribers WHERE id = ?", (id,))
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True, 'message': 'Subscriber removed'})
+
+# ─── COMMENTS API ──────────────────────────────────────────────────
+@app.route('/api/articles/<article_id>/comments', methods=['GET'])
+def get_comments(article_id):
+    conn = get_db()
+    comments = conn.execute(
+        """SELECT c.id, c.content, c.status, c.created_at, u.display_name, u.username
+           FROM comments c
+           JOIN users u ON c.user_id = u.id
+           WHERE c.article_id = ? AND c.status = 'approved'
+           ORDER BY c.created_at ASC""",
+        (article_id,)
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(c) for c in comments])
+
+@app.route('/api/articles/<article_id>/comments', methods=['POST'])
+def create_comment(article_id):
+    if not session.get('authenticated'):
+        return jsonify({'error': 'Authentication required'}), 401
+    data = request.json or {}
+    content = data.get('content', '').strip()
+    if not content:
+        return jsonify({'error': 'Comment content is required'}), 400
+    
+    user_id = session.get('user_id')
+    role = session.get('role', 'user')
+    status = 'approved' if role in ('admin', 'editor', 'writer') else 'pending'
+    
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO comments (article_id, user_id, content, status) VALUES (?, ?, ?, ?)",
+        (article_id, user_id, content, status)
+    )
+    conn.commit()
+    new_id = cursor.lastrowid
+    comment = conn.execute(
+        """SELECT c.id, c.content, c.status, c.created_at, u.display_name, u.username
+           FROM comments c
+           JOIN users u ON c.user_id = u.id
+           WHERE c.id = ?""",
+          (new_id,)
+    ).fetchone()
+    conn.close()
+    return jsonify(dict(comment)), 201
+
+@app.route('/api/admin/comments', methods=['GET'])
+@login_required
+def get_all_comments():
+    conn = get_db()
+    comments = conn.execute(
+        """SELECT c.id, c.content, c.status, c.created_at, c.article_id, a.title as article_title, u.display_name, u.username
+           FROM comments c
+           JOIN users u ON c.user_id = u.id
+           JOIN articles a ON c.article_id = a.id
+           ORDER BY c.created_at DESC"""
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(c) for c in comments])
+
+@app.route('/api/admin/comments/<int:id>', methods=['PUT'])
+@login_required
+def moderate_comment(id):
+    data = request.json or {}
+    status = data.get('status', 'pending')
+    if status not in ('pending', 'approved', 'rejected'):
+        return jsonify({'error': 'Invalid status'}), 400
+    conn = get_db()
+    conn.execute("UPDATE comments SET status = ? WHERE id = ?", (status, id))
+    conn.commit()
+    comment = conn.execute(
+        """SELECT c.id, c.content, c.status, c.created_at, u.display_name, u.username
+           FROM comments c
+           JOIN users u ON c.user_id = u.id
+           WHERE c.id = ?""",
+        (id,)
+    ).fetchone()
+    conn.close()
+    if not comment:
+        return jsonify({'error': 'Comment not found'}), 404
+    return jsonify(dict(comment))
+
+@app.route('/api/admin/comments/<int:id>', methods=['DELETE'])
+@login_required
+def delete_comment(id):
+    conn = get_db()
+    existing = conn.execute("SELECT id FROM comments WHERE id = ?", (id,)).fetchone()
+    if not existing:
+        conn.close()
+        return jsonify({'error': 'Comment not found'}), 404
+    conn.execute("DELETE FROM comments WHERE id = ?", (id,))
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True, 'message': 'Comment deleted'})
+
+# ─── QUIZ ATTEMPTS API ─────────────────────────────────────────────
+@app.route('/api/quiz/attempt', methods=['POST'])
+def create_quiz_attempt():
+    if not session.get('authenticated'):
+        return jsonify({'error': 'Authentication required'}), 401
+    data = request.json or {}
+    difficulty = data.get('difficulty', 'medium')
+    score = data.get('score')
+    total_questions = data.get('total_questions')
+    if score is None or total_questions is None:
+        return jsonify({'error': 'Score and total_questions are required'}), 400
+    user_id = session.get('user_id')
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO quiz_attempts (user_id, difficulty, score, total_questions) VALUES (?, ?, ?, ?)",
+        (user_id, difficulty, score, total_questions)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True, 'message': 'Quiz attempt saved'}), 201
+
+@app.route('/api/quiz/my-attempts', methods=['GET'])
+def get_my_attempts():
+    if not session.get('authenticated'):
+        return jsonify({'error': 'Authentication required'}), 401
+    user_id = session.get('user_id')
+    conn = get_db()
+    attempts = conn.execute(
+        "SELECT id, difficulty, score, total_questions, created_at FROM quiz_attempts WHERE user_id = ? ORDER BY created_at DESC",
+        (user_id,)
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(a) for a in attempts])
+
+@app.route('/api/quiz/leaderboard', methods=['GET'])
+def get_quiz_leaderboard():
+    conn = get_db()
+    leaderboard = conn.execute(
+        """SELECT u.display_name, u.username, qa.difficulty, MAX(qa.score) as max_score, qa.total_questions, MAX(qa.created_at) as date
+           FROM quiz_attempts qa
+           JOIN users u ON qa.user_id = u.id
+           GROUP BY qa.user_id, qa.difficulty
+           ORDER BY qa.difficulty, max_score DESC, date ASC
+           LIMIT 50"""
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(l) for l in leaderboard])
 
 
 

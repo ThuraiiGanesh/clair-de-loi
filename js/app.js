@@ -3,9 +3,10 @@
    SPA Router initialization, page rendering, layout management
    =================================================================== */
 import { Router, ArticleStore, initAnimations, showToast } from './utils.js';
-import { renderHeader, renderFooter, bindHeaderEvents } from './ui.js';
-import { HomePage, MissionPage, ArticlesPage, ArticleViewPage, ContactPage, LinksPage, NotFoundPage, QuizPage } from './pages.js';
-import { AdminLoginPage, AdminDashboardPage, AdminArticlesPage, AdminQuizPage, renderAdminLayout } from './admin.js';
+import { renderHeader, renderFooter, bindHeaderEvents, bindFooterEvents } from './ui.js';
+import { HomePage, MissionPage, ArticlesPage, ArticleViewPage, ContactPage, LinksPage, NotFoundPage, QuizPage, AuthorProfilePage } from './pages.js';
+import { AdminDashboardPage, AdminArticlesPage, AdminQuizPage, AdminCommentsPage, AdminGlossaryPage, AdminSubscribersPage, renderAdminLayout } from './admin.js';
+import { AuthPage, UserProfilePage } from './auth.js';
 import { initChatbot } from './chatbot.js';
 
 // ─── INITIALIZATION ──────────────────────────────────────────────
@@ -21,15 +22,22 @@ router.add('/', () => HomePage(store), { layout: 'public' });
 router.add('/mission', () => MissionPage(), { layout: 'public' });
 router.add('/articles', () => ArticlesPage(store), { layout: 'public' });
 router.add('/article/:id', (params) => ArticleViewPage(store, params), { layout: 'public' });
+router.add('/author/:name', (params) => AuthorProfilePage(store, params), { layout: 'public' });
 router.add('/quiz', () => QuizPage(store), { layout: 'public' });
 router.add('/contact', () => ContactPage(), { layout: 'public' });
 router.add('/links', () => LinksPage(store), { layout: 'none' });
 
+// Auth and User routes
+router.add('/login', () => AuthPage(store, router), { layout: 'public' });
+router.add('/profile', () => UserProfilePage(store, router), { layout: 'public' });
+
 // Admin routes
-router.add('/admin/login', () => AdminLoginPage(store, router), { layout: 'none' });
 router.add('/admin', () => AdminDashboardPage(store), { layout: 'admin' });
 router.add('/admin/articles', () => AdminArticlesPage(store, router), { layout: 'admin' });
 router.add('/admin/quiz', () => AdminQuizPage(store, router), { layout: 'admin' });
+router.add('/admin/comments', () => AdminCommentsPage(store, router), { layout: 'admin' });
+router.add('/admin/glossary', () => AdminGlossaryPage(store, router), { layout: 'admin' });
+router.add('/admin/subscribers', () => AdminSubscribersPage(store, router), { layout: 'admin' });
 
 // 404
 router.setNotFound(() => NotFoundPage());
@@ -45,8 +53,32 @@ async function renderPage(route, params) {
   await store.checkAuth();
 
   // Check admin auth for admin routes
-  if (route.meta.layout === 'admin' && !store.isAuthenticated()) {
-    router.navigate('/admin/login');
+  if (route.meta.layout === 'admin') {
+    if (!store.isAuthenticated()) {
+      router.navigate('/login');
+      return;
+    }
+    if (!store.isAdminOrEditorOrWriter()) {
+      const { showToast } = window.__cdl_utils || {};
+      if (showToast) showToast('Access denied: Unauthorized role.', 'error');
+      router.navigate('/profile');
+      return;
+    }
+  }
+
+  // Check auth for profile route
+  if (route.path === '/profile' && !store.isAuthenticated()) {
+    router.navigate('/login');
+    return;
+  }
+
+  // Redirect authenticated user away from login page
+  if (route.path === '/login' && store.isAuthenticated()) {
+    if (store.isAdminOrEditorOrWriter()) {
+      router.navigate('/admin');
+    } else {
+      router.navigate('/profile');
+    }
     return;
   }
 
@@ -66,7 +98,7 @@ async function renderPage(route, params) {
     case 'public':
       app.innerHTML = `
         <div class="page-wrapper">
-          ${renderHeader(path)}
+          ${renderHeader(path, store)}
           <main class="page-content" role="main">
             ${page.html}
           </main>
@@ -74,6 +106,7 @@ async function renderPage(route, params) {
         </div>
       `;
       bindHeaderEvents();
+      bindFooterEvents(store);
       break;
 
     case 'admin':
@@ -111,6 +144,9 @@ function updateTitle(path) {
     '/admin': 'Dashboard — Clair De Loi Admin',
     '/admin/articles': 'Articles — Clair De Loi Admin',
     '/admin/quiz': 'Quiz Manager — Clair De Loi Admin',
+    '/admin/comments': 'Comments Moderation — Clair De Loi Admin',
+    '/admin/glossary': 'Glossary Manager — Clair De Loi Admin',
+    '/admin/subscribers': 'Subscribers — Clair De Loi Admin',
     '/admin/login': 'Admin Login — Clair De Loi'
   };
 
@@ -118,6 +154,9 @@ function updateTitle(path) {
     const id = path.split('/')[2];
     const article = store.getById(id);
     document.title = article ? `${article.title} — Clair De Loi` : 'Article — Clair De Loi';
+  } else if (path.startsWith('/author/')) {
+    const name = decodeURIComponent(path.split('/')[2]);
+    document.title = `${name} — Author Profile — Clair De Loi`;
   } else {
     document.title = titles[path] || 'Clair De Loi';
   }

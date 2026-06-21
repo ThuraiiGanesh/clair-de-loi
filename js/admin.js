@@ -63,7 +63,10 @@ export function renderAdminLayout(content, currentPath) {
   const navItems = [
     { label: 'Dashboard', path: '/admin', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>' },
     { label: 'Articles', path: '/admin/articles', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' },
-    { label: 'Quiz Manager', path: '/admin/quiz', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' }
+    { label: 'Quiz Manager', path: '/admin/quiz', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' },
+    { label: 'Comments', path: '/admin/comments', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
+    { label: 'Glossary', path: '/admin/glossary', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>' },
+    { label: 'Subscribers', path: '/admin/subscribers', icon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' }
   ];
 
   const isActive = (path) => currentPath === path;
@@ -667,6 +670,35 @@ export function AdminArticlesPage(store, router) {
     const fileInput = document.getElementById('cover-file');
     if (upload && fileInput) {
       upload.addEventListener('click', () => fileInput.click());
+
+      // Drag and drop event listeners
+      upload.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        upload.style.borderColor = 'var(--crimson)';
+        upload.style.background = 'var(--crimson-10)';
+      });
+
+      upload.addEventListener('dragleave', () => {
+        upload.style.borderColor = 'var(--warm-3)';
+        upload.style.background = 'transparent';
+      });
+
+      upload.addEventListener('drop', (e) => {
+        e.preventDefault();
+        upload.style.borderColor = 'var(--warm-3)';
+        upload.style.background = 'transparent';
+        
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            coverImageData = ev.target.result;
+            showCoverPreview(coverImageData);
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
       fileInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -1117,6 +1149,401 @@ export function AdminQuizPage(store, router) {
     document.getElementById('quiz-editor-overlay')?.addEventListener('click', (e) => {
       if (e.target.id === 'quiz-editor-overlay') closeEditor();
     });
+  }
+
+  return { html: content, init };
+}
+
+// ─── ADMIN GLOSSARY PAGE ──────────────────────────────────────────
+export function AdminGlossaryPage(store, router) {
+  const content = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;">
+      <h1 style="font-size:1.75rem;">Glossary Manager</h1>
+      <button class="btn btn-primary btn-sm" id="btn-new-term">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New Term
+      </button>
+    </div>
+
+    <div id="glossary-terms-list" style="display:flex;flex-direction:column;gap:0.75rem;">
+      <div style="padding:2rem;text-align:center;color:var(--ink-50);">Loading glossary...</div>
+    </div>
+
+    <!-- Glossary Editor Overlay -->
+    <div class="admin-editor-overlay" id="glossary-editor-overlay" style="display:none;">
+      <div class="admin-editor-panel" style="max-width:540px;">
+        <div class="admin-editor-header">
+          <h2 id="glossary-editor-title">New Glossary Term</h2>
+          <div style="display:flex;gap:0.5rem;">
+            <button class="btn btn-ghost btn-sm" id="glossary-editor-cancel">Cancel</button>
+            <button class="btn btn-primary btn-sm" id="glossary-editor-save">Save Term</button>
+          </div>
+        </div>
+        <div style="padding:1.5rem;overflow-y:auto;max-height:calc(100vh - 120px);">
+          <div class="editor-field" style="margin-bottom:1rem;">
+            <label style="font-size:0.7rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-50);display:block;margin-bottom:0.4rem;">Term Name *</label>
+            <input type="text" id="ged-term" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--warm-2);font-size:0.9rem;border-radius:6px;" placeholder="e.g. tort">
+          </div>
+          <div class="editor-field" style="margin-bottom:1rem;">
+            <label style="font-size:0.7rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-50);display:block;margin-bottom:0.4rem;">Explanation *</label>
+            <textarea id="ged-explanation" rows="4" style="width:100%;padding:0.75rem;border:1px solid var(--warm-2);font-size:0.85rem;border-radius:6px;resize:vertical;" placeholder="Enter plain English explanation..."></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  let glossaryTerms = [];
+  let editingId = null;
+
+  function renderList() {
+    const list = document.getElementById('glossary-terms-list');
+    if (!list) return;
+
+    if (glossaryTerms.length === 0) {
+      list.innerHTML = `<div style="padding:2rem;text-align:center;color:var(--ink-50);">No glossary terms defined yet. Click "New Term" to get started.</div>`;
+      return;
+    }
+
+    list.innerHTML = glossaryTerms.map(t => `
+      <div class="admin-article-item" data-gid="${t.id}" style="cursor:default; padding:1.25rem;">
+        <div class="admin-article-info" style="flex:1;min-width:0;">
+          <div class="admin-article-title-text" style="font-size:1.05rem; font-weight:700; color:var(--crimson); text-transform:capitalize;">${escapeHtml(t.term)}</div>
+          <div style="font-size:0.85rem; color:var(--ink-80); margin-top:0.35rem; line-height:1.4;">${escapeHtml(t.explanation)}</div>
+        </div>
+        <div class="admin-article-actions" style="align-self:center;">
+          <button class="admin-action-btn glossary-edit-btn" title="Edit" data-gid="${t.id}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="admin-action-btn glossary-delete-btn" title="Delete" data-gid="${t.id}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+    // Bind edit/delete buttons
+    list.querySelectorAll('.glossary-edit-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = parseInt(btn.dataset.gid);
+        const termObj = glossaryTerms.find(t => t.id === id);
+        if (termObj) openEditor(termObj);
+      });
+    });
+
+    list.querySelectorAll('.glossary-delete-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.dataset.gid);
+        const confirmed = await showConfirm('Delete Glossary Term', 'Are you sure you want to delete this glossary term?');
+        if (confirmed) {
+          const success = await store.deleteGlossary(id);
+          if (success) {
+            showToast('Term deleted.');
+            glossaryTerms = glossaryTerms.filter(t => t.id !== id);
+            renderList();
+          } else {
+            showToast('Failed to delete term.', 'error');
+          }
+        }
+      });
+    });
+  }
+
+  function openEditor(termObj = null) {
+    const overlay = document.getElementById('glossary-editor-overlay');
+    const title = document.getElementById('glossary-editor-title');
+    overlay.style.display = 'flex';
+
+    if (termObj) {
+      editingId = termObj.id;
+      title.textContent = 'Edit Glossary Term';
+      document.getElementById('ged-term').value = termObj.term;
+      document.getElementById('ged-explanation').value = termObj.explanation;
+    } else {
+      editingId = null;
+      title.textContent = 'New Glossary Term';
+      document.getElementById('ged-term').value = '';
+      document.getElementById('ged-explanation').value = '';
+    }
+  }
+
+  function closeEditor() {
+    document.getElementById('glossary-editor-overlay').style.display = 'none';
+    editingId = null;
+  }
+
+  async function saveTerm() {
+    const term = document.getElementById('ged-term').value.trim();
+    const explanation = document.getElementById('ged-explanation').value.trim();
+
+    if (!term) { showToast('Please enter a term name', 'error'); return; }
+    if (!explanation) { showToast('Please enter an explanation', 'error'); return; }
+
+    try {
+      if (editingId) {
+        await store.updateGlossary(editingId, term, explanation);
+        showToast('Glossary term updated!');
+      } else {
+        await store.createGlossary(term, explanation);
+        showToast('Glossary term created!');
+      }
+      closeEditor();
+      // Reload list
+      glossaryTerms = await store.getGlossary();
+      renderList();
+    } catch (e) {
+      showToast(e.message || 'Failed to save term', 'error');
+    }
+  }
+
+  async function init() {
+    await store.loadGlossary();
+    glossaryTerms = store.getGlossary();
+    renderList();
+
+    document.getElementById('btn-new-term')?.addEventListener('click', () => openEditor());
+    document.getElementById('glossary-editor-cancel')?.addEventListener('click', closeEditor);
+    document.getElementById('glossary-editor-save')?.addEventListener('click', saveTerm);
+    document.getElementById('glossary-editor-overlay')?.addEventListener('click', (e) => {
+      if (e.target.id === 'glossary-editor-overlay') closeEditor();
+    });
+  }
+
+  return { html: content, init };
+}
+
+// ─── ADMIN SUBSCRIBERS PAGE ──────────────────────────────────────
+export function AdminSubscribersPage(store, router) {
+  const content = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;">
+      <h1 style="font-size:1.75rem;">Newsletter Subscribers</h1>
+    </div>
+
+    <div style="background:var(--white); border:1px solid var(--warm-2); border-radius:8px; overflow:hidden;">
+      <div style="display:flex; align-items:center; padding:0.75rem 1.5rem; border-bottom:1px solid var(--warm-2); background:var(--warm-1); font-size:0.75rem; font-weight:600; color:var(--ink-50);">
+        <div style="flex:1;">Email Address</div>
+        <div style="width:180px;">Subscribed Date</div>
+        <div style="width:100px; text-align:right;">Actions</div>
+      </div>
+      <div id="subscribers-list-container">
+        <div style="padding:2rem;text-align:center;color:var(--ink-50);">Loading subscribers list...</div>
+      </div>
+    </div>
+  `;
+
+  async function loadAndRender() {
+    const list = document.getElementById('subscribers-list-container');
+    if (!list) return;
+
+    try {
+      const subs = await store.loadNewsletterSubscribers();
+      if (subs.length === 0) {
+        list.innerHTML = `<div style="padding:2.5rem;text-align:center;color:var(--ink-50);">No subscribers yet.</div>`;
+        return;
+      }
+
+      list.innerHTML = subs.map(s => {
+        const formattedDate = new Date(s.created_at).toLocaleDateString('en-SG', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        });
+        return `
+          <div style="display:flex; align-items:center; padding:0.75rem 1.5rem; border-bottom:1px solid var(--warm-1); font-size:0.85rem;">
+            <div style="flex:1; font-weight:500; color:var(--ink);">${escapeHtml(s.email)}</div>
+            <div style="width:180px; color:var(--ink-50);">${formattedDate}</div>
+            <div style="width:100px; text-align:right;">
+              <button class="admin-action-btn sub-delete-btn" title="Remove subscriber" data-id="${s.id}" style="color:var(--error); border-color:rgba(196,64,64,0.2);">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.sub-delete-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = parseInt(btn.dataset.id);
+          const confirmed = await showConfirm('Remove Subscriber', 'Are you sure you want to remove this subscriber from the mailing list?');
+          if (confirmed) {
+            const success = await store.deleteNewsletterSubscriber(id);
+            if (success) {
+              showToast('Subscriber removed successfully.');
+              loadAndRender();
+            } else {
+              showToast('Failed to remove subscriber.', 'error');
+            }
+          }
+        });
+      });
+
+    } catch (e) {
+      console.error(e);
+      list.innerHTML = `<div style="padding:2rem;text-align:center;color:var(--error);">Failed to load subscribers.</div>`;
+    }
+  }
+
+  function init() {
+    loadAndRender();
+  }
+
+  return { html: content, init };
+}
+
+// ─── ADMIN COMMENTS PAGE ──────────────────────────────────────────
+export function AdminCommentsPage(store, router) {
+  const content = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;">
+      <h1 style="font-size:1.75rem;">Comments Moderation</h1>
+    </div>
+
+    <!-- Moderation Tabs -->
+    <div id="comments-mod-tabs" style="display:flex;gap:0.5rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+      <button class="category-pill active" data-filter="pending" style="padding:0.4rem 1rem;border:1px solid var(--warm-3);border-radius:999px;background:var(--crimson);color:var(--white);font-size:0.75rem;font-weight:600;cursor:pointer;transition:all 0.2s;">Pending Moderation</button>
+      <button class="category-pill" data-filter="approved" style="padding:0.4rem 1rem;border:1px solid var(--warm-3);border-radius:999px;background:var(--white);color:var(--ink);font-size:0.75rem;font-weight:600;cursor:pointer;transition:all 0.2s;">Approved</button>
+      <button class="category-pill" data-filter="rejected" style="padding:0.4rem 1rem;border:1px solid var(--warm-3);border-radius:999px;background:var(--white);color:var(--ink);font-size:0.75rem;font-weight:600;cursor:pointer;transition:all 0.2s;">Rejected</button>
+    </div>
+
+    <div id="comments-mod-list" style="display:flex;flex-direction:column;gap:0.75rem;">
+      <div style="padding:2rem;text-align:center;color:var(--ink-50);">Loading comments...</div>
+    </div>
+  `;
+
+  let allComments = [];
+  let currentFilter = 'pending';
+
+  function renderList() {
+    const list = document.getElementById('comments-mod-list');
+    if (!list) return;
+
+    const filtered = allComments.filter(c => c.status === currentFilter);
+
+    if (filtered.length === 0) {
+      list.innerHTML = `<div style="padding:3rem;text-align:center;color:var(--ink-50);background:var(--white);border:1px solid var(--warm-2);border-radius:8px;">No ${currentFilter} comments found.</div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map(c => {
+      const formattedDate = new Date(c.created_at).toLocaleDateString('en-SG', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      let actionButtons = '';
+      if (c.status === 'pending') {
+        actionButtons = `
+          <button class="btn btn-primary btn-sm approve-btn" data-id="${c.id}" style="background:var(--success); border-color:var(--success); font-size:0.75rem; padding:0.3rem 0.6rem; border-radius:4px;">Approve</button>
+          <button class="btn btn-ghost btn-sm reject-btn" data-id="${c.id}" style="border-color:var(--error); color:var(--error); font-size:0.75rem; padding:0.3rem 0.6rem; border-radius:4px;">Reject</button>
+        `;
+      } else if (c.status === 'approved') {
+        actionButtons = `
+          <button class="btn btn-ghost btn-sm reject-btn" data-id="${c.id}" style="border-color:var(--error); color:var(--error); font-size:0.75rem; padding:0.3rem 0.6rem; border-radius:4px;">Reject</button>
+        `;
+      } else if (c.status === 'rejected') {
+        actionButtons = `
+          <button class="btn btn-primary btn-sm approve-btn" data-id="${c.id}" style="background:var(--success); border-color:var(--success); font-size:0.75rem; padding:0.3rem 0.6rem; border-radius:4px;">Approve</button>
+        `;
+      }
+
+      return `
+        <div style="background:var(--white); border:1px solid var(--warm-2); border-radius:8px; padding:1.25rem; text-align:left; display:flex; flex-direction:column; gap:0.75rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <div>
+              <strong style="color:var(--ink);">${escapeHtml(c.display_name)}</strong> 
+              <span style="font-size:0.75rem; color:var(--ink-50);">@${escapeHtml(c.username)}</span>
+              <span style="font-size:0.75rem; color:var(--ink-30); margin:0 0.5rem;">|</span>
+              <span style="font-size:0.75rem; color:var(--crimson); font-weight:600;">Article: ${escapeHtml(c.article_title)}</span>
+            </div>
+            <span style="font-size:0.75rem; color:var(--ink-50);">${formattedDate}</span>
+          </div>
+          <p style="font-size:0.88rem; color:var(--ink-80); line-height:1.45; margin:0; white-space:pre-wrap;">${escapeHtml(c.content)}</p>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--warm-1); padding-top:0.75rem; margin-top:0.25rem;">
+            <div style="display:flex; gap:0.5rem;">
+              ${actionButtons}
+            </div>
+            <button class="admin-action-btn delete-btn" title="Delete permanently" data-id="${c.id}" style="color:var(--error); border-color:rgba(196,64,64,0.15); padding:0.3rem 0.5rem; border-radius:4px; height:auto; width:auto; display:flex; align-items:center; gap:0.25rem; font-size:0.75rem;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              Delete
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Bind moderation action buttons
+    list.querySelectorAll('.approve-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.dataset.id);
+        const success = await store.moderateComment(id, 'approved');
+        if (success) {
+          showToast('Comment approved successfully.');
+          await reloadComments();
+        } else {
+          showToast('Failed to moderate comment.', 'error');
+        }
+      });
+    });
+
+    list.querySelectorAll('.reject-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.dataset.id);
+        const success = await store.moderateComment(id, 'rejected');
+        if (success) {
+          showToast('Comment marked as rejected.');
+          await reloadComments();
+        } else {
+          showToast('Failed to moderate comment.', 'error');
+        }
+      });
+    });
+
+    list.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.dataset.id);
+        const confirmed = await showConfirm('Delete Comment Permanently', 'Are you sure you want to delete this comment? This cannot be undone.');
+        if (confirmed) {
+          const success = await store.deleteComment(id);
+          if (success) {
+            showToast('Comment deleted permanently.');
+            await reloadComments();
+          } else {
+            showToast('Failed to delete comment.', 'error');
+          }
+        }
+      });
+    });
+  }
+
+  async function reloadComments() {
+    allComments = await store.loadAllCommentsAdmin();
+    renderList();
+  }
+
+  async function init() {
+    allComments = await store.loadAllCommentsAdmin();
+    renderList();
+
+    // Tabs clicks
+    const tabs = document.getElementById('comments-mod-tabs');
+    if (tabs) {
+      tabs.addEventListener('click', (e) => {
+        const pill = e.target.closest('.category-pill');
+        if (!pill) return;
+        tabs.querySelectorAll('.category-pill').forEach(p => {
+          p.style.background = 'var(--white)';
+          p.style.color = 'var(--ink)';
+          p.classList.remove('active');
+        });
+        pill.classList.add('active');
+        pill.style.background = 'var(--crimson)';
+        pill.style.color = 'var(--white)';
+        currentFilter = pill.dataset.filter;
+        renderList();
+      });
+    }
   }
 
   return { html: content, init };

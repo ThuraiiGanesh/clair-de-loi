@@ -50,8 +50,9 @@ async function renderPage(route, params) {
   const path = router.getCurrentPath();
 
   // Double check session auth asynchronously, but skip if already authenticated
-  // to avoid a race condition where checkAuth() overwrites freshly-set login state.
-  if (!store.authenticated) {
+  // (in-memory OR sessionStorage) to avoid a race condition where checkAuth()
+  // overwrites freshly-set login state right after a successful login.
+  if (!store.isAuthenticated()) {
     await store.checkAuth();
   }
 
@@ -176,13 +177,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error("Initialization error:", e);
   }
 
-  // Start router with dynamic API loading before rendering
+  // Start router — articles are loaded on-demand inside renderPage, no need
+  // to reload on every hash change (avoids race conditions during login redirect).
   router.start(async (route, params) => {
-    try {
-      await store.load();
-    } catch (e) {
-      console.warn("Could not reload articles during navigation:", e);
-    }
     renderPage(route, params);
   });
 

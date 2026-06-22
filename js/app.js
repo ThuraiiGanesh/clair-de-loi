@@ -49,8 +49,11 @@ async function renderPage(route, params) {
   const app = document.getElementById('app');
   const path = router.getCurrentPath();
 
-  // Double check session auth asynchronously
-  await store.checkAuth();
+  // Double check session auth asynchronously, but skip if already authenticated
+  // to avoid a race condition where checkAuth() overwrites freshly-set login state.
+  if (!store.authenticated) {
+    await store.checkAuth();
+  }
 
   // Check admin auth for admin routes
   if (route.meta.layout === 'admin') {

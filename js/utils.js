@@ -375,7 +375,7 @@ export class ArticleStore {
     }
 
     // Fallback credentials for standalone client-side execution
-    if (username === 'admin' && password === 'clairdeloi2026') {
+    if (username === 'admin' && password === 'admin123') {
       this.authenticated = true;
       this.currentUser = {
         username: 'admin',

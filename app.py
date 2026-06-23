@@ -10,7 +10,7 @@ import json
 from datetime import datetime
 from functools import wraps
 from flask import (
-    Flask, send_from_directory, request, jsonify, session, abort
+    Flask, send_from_directory, request, jsonify, session, abort, g
 )
 from werkzeug.security import check_password_hash
 import psycopg2
@@ -37,16 +37,50 @@ GEMINI_MODEL = 'gemini-2.5-flash'
 GEMINI_ENDPOINT = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY or ''}"
 print(f"DEBUG STARTUP: Loaded GEMINI_API_KEY={'Configured' if GEMINI_API_KEY else 'None'}...", flush=True)
 
-# ─── DATABASE CONNECTION ───────────────────────────────────────────
+# ─── DATABASE AUTO-INITIALIZATION ─────────────────────────────────
 DATABASE_URL = os.environ.get('DATABASE_URL', '')
+if DATABASE_URL:
+    try:
+        from init_db import initialize_database
+        print("Checking/Initializing database...", flush=True)
+        initialize_database()
+    except Exception as e:
+        print(f"WARNING: Database auto-initialization failed: {e}", flush=True)
 
+# ─── DATABASE CONNECTION ───────────────────────────────────────────
 def get_db():
-    """Return a psycopg2 connection using DATABASE_URL env variable."""
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL environment variable is not set. Please configure it in Vercel or your .env file.")
-    conn = psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor)
-    conn.autocommit = False
-    return conn
+    """Return a request-scoped psycopg2 connection using DATABASE_URL."""
+    if 'db' not in g:
+        url = os.environ.get('DATABASE_URL', '')
+        if not url:
+            raise RuntimeError("DATABASE_URL environment variable is not set. Please configure it in Railway or your .env file.")
+        
+        if url.startswith("postgres://"):
+            url = url.replace("postgres://", "postgresql://", 1)
+            
+        g.db = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        g.db.autocommit = False
+    return g.db
+
+@app.teardown_appcontext
+def close_db(e=None):
+    """Automatically close database connection at the end of the request context."""
+    db = g.pop('db', None)
+    if db is not None and not db.closed:
+        if e:
+            try:
+                db.rollback()
+            except Exception:
+                pass
+        else:
+            try:
+                db.commit()
+            except Exception:
+                pass
+        try:
+            db.close()
+        except Exception:
+            pass
 
 def fetchone(conn, query, params=()):
     """Execute a query and return a single row as a dict (or None)."""
@@ -103,6 +137,39 @@ def send_styles(path):
 @app.route('/static/<path:path>')
 def send_static(path):
     return send_from_directory(os.path.join(BASE_DIR, 'static'), path)
+
+@app.route('/api/health', methods=['GET'])
+def health_check():
+    """Health check endpoint to diagnose connection status on Railway."""
+    diagnostics = {
+        'status': 'healthy',
+        'database': 'unknown',
+        'gemini_api': 'configured' if os.environ.get('GEMINI_API_KEY') else 'not_configured',
+        'timestamp': datetime.now().isoformat()
+    }
+    
+    url = os.environ.get('DATABASE_URL', '')
+    if not url:
+        diagnostics['status'] = 'unhealthy'
+        diagnostics['database'] = 'DATABASE_URL_missing'
+        return jsonify(diagnostics), 500
+        
+    try:
+        if url.startswith("postgres://"):
+            url = url.replace("postgres://", "postgresql://", 1)
+        conn = psycopg2.connect(url)
+        cur = conn.cursor()
+        cur.execute("SELECT 1")
+        cur.fetchone()
+        cur.close()
+        conn.close()
+        diagnostics['database'] = 'connected'
+    except Exception as e:
+        diagnostics['status'] = 'unhealthy'
+        diagnostics['database'] = f'connection_failed: {str(e)}'
+        return jsonify(diagnostics), 500
+        
+    return jsonify(diagnostics)
 
 # ─── AUTHENTICATION API ────────────────────────────────────────────
 @app.route('/api/auth/register', methods=['POST'])

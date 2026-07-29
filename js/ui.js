@@ -27,13 +27,24 @@ export function renderHeader(currentPath, store) {
   let mobileAuthLinks = '';
   if (store && store.isAuthenticated()) {
     const isStaff = store.isAdminOrEditorOrWriter();
+    const user = store.currentUser || {};
+    const displayName = user.display_name || user.username || 'Profile';
+    const avatarImg = user.avatar_url 
+      ? `<img src="${user.avatar_url}" style="width:24px; height:24px; border-radius:50%; object-fit:cover; vertical-align:-5px; margin-right:6px;">`
+      : `<span style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:var(--crimson-10); color:var(--crimson); font-size:11px; font-weight:bold; margin-right:6px; vertical-align:-4px;">${displayName.charAt(0).toUpperCase()}</span>`;
+
     authLinks = `
-      <a href="#/profile" class="nav-link ${isActive('/profile') ? 'active' : ''}">${store.currentUser ? store.currentUser.display_name : 'Profile'}</a>
+      <a href="#/profile" class="nav-link ${isActive('/profile') ? 'active' : ''}" style="display:inline-flex; align-items:center;">
+        ${avatarImg}
+        <span>${displayName}</span>
+      </a>
       ${isStaff ? `<a href="#/admin" class="nav-link" style="color: var(--crimson); font-weight: bold;">Portal</a>` : ''}
+      <button id="nav-btn-logout" class="nav-link" style="background:none; border:none; padding:0; font:inherit; cursor:pointer; color:var(--ink-50);" title="Sign Out">Sign Out</button>
     `;
     mobileAuthLinks = `
-      <a href="#/profile" class="mobile-nav-link ${isActive('/profile') ? 'active' : ''}">My Profile</a>
+      <a href="#/profile" class="mobile-nav-link ${isActive('/profile') ? 'active' : ''}">My Profile (${displayName})</a>
       ${isStaff ? `<a href="#/admin" class="mobile-nav-link" style="color: var(--crimson); font-weight: bold;">Admin Portal</a>` : ''}
+      <button id="mobile-nav-btn-logout" class="mobile-nav-link" style="background:none; border:none; padding:0; font:inherit; cursor:pointer; text-align:left; color:var(--error);">Sign Out</button>
     `;
   } else {
     authLinks = `<a href="#/login" class="nav-link ${isActive('/login') ? 'active' : ''}">Sign In</a>`;
@@ -90,12 +101,28 @@ export function renderHeader(currentPath, store) {
   `;
 }
 
-export function bindHeaderEvents() {
+export function bindHeaderEvents(store, router) {
   const header = document.getElementById('site-header');
   const hamburger = document.getElementById('hamburger');
   const mobileNav = document.getElementById('mobile-nav');
 
   if (!header) return;
+
+  // Sign out buttons
+  const navLogoutBtn = document.getElementById('nav-btn-logout');
+  const mobileNavLogoutBtn = document.getElementById('mobile-nav-btn-logout');
+  const handleLogout = async () => {
+    if (store) {
+      await store.logout();
+      const { showToast } = window.__cdl_utils || {};
+      if (showToast) showToast('Logged out successfully.');
+      if (router) router.navigate('/');
+      else window.location.hash = '#/';
+    }
+  };
+
+  if (navLogoutBtn) navLogoutBtn.addEventListener('click', handleLogout);
+  if (mobileNavLogoutBtn) mobileNavLogoutBtn.addEventListener('click', handleLogout);
 
   // Scroll state
   const handleScroll = () => {
@@ -127,6 +154,7 @@ export function bindHeaderEvents() {
       });
     });
   }
+
 
   // Desktop Language Dropdown toggle
   const langBtn = header.querySelector('#lang-btn');

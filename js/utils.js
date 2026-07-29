@@ -318,7 +318,7 @@ export class ArticleStore {
         const data = await res.json();
         this.authenticated = data.authenticated;
         if (this.authenticated) {
-          this.currentUser = {
+          this.currentUser = data.user || {
             username: data.username,
             role: data.role,
             display_name: data.display_name
@@ -361,7 +361,7 @@ export class ArticleStore {
       if (res.ok) {
         const data = await res.json();
         this.authenticated = true;
-        this.currentUser = {
+        this.currentUser = data.user || {
           username: username.includes('@') ? (data.username || username) : username,
           role: data.role,
           display_name: data.display_name
@@ -403,6 +403,44 @@ export class ArticleStore {
       return { success: false, error: data.error || 'Registration failed' };
     } catch (e) {
       console.error("Register request failed:", e);
+      return { success: false, error: 'Connection error' };
+    }
+  }
+
+  async updateProfile(profileData) {
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData)
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        this.currentUser = { ...this.currentUser, ...data.user };
+        sessionStorage.setItem(this.USER_KEY, JSON.stringify(this.currentUser));
+        return { success: true, message: data.message, user: data.user };
+      }
+      return { success: false, error: data.error || 'Failed to update profile' };
+    } catch (e) {
+      console.error("Update profile failed:", e);
+      return { success: false, error: 'Connection error' };
+    }
+  }
+
+  async changePassword(currentPassword, newPassword) {
+    try {
+      const res = await fetch('/api/user/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        return { success: true, message: data.message };
+      }
+      return { success: false, error: data.error || 'Failed to change password' };
+    } catch (e) {
+      console.error("Change password failed:", e);
       return { success: false, error: 'Connection error' };
     }
   }

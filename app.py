@@ -232,11 +232,22 @@ def login():
         session['username'] = user['username']
         session['role'] = user['role']
         session['display_name'] = user['display_name']
+        session['email'] = user.get('email', '')
         return jsonify({
             'success': True,
             'message': 'Logged in successfully',
-            'role': user['role'],
-            'display_name': user['display_name']
+            'user': {
+                'id': user['id'],
+                'username': user['username'],
+                'email': user['email'],
+                'display_name': user['display_name'],
+                'role': user['role'],
+                'avatar_url': user.get('avatar_url', ''),
+                'bio': user.get('bio', ''),
+                'phone': user.get('phone', ''),
+                'institution': user.get('institution', ''),
+                'location': user.get('location', '')
+            }
         })
 
     return jsonify({'error': 'Invalid credentials'}), 401
@@ -248,12 +259,110 @@ def logout():
 
 @app.route('/api/auth/check', methods=['GET'])
 def check_auth():
+    if not session.get('authenticated') or not session.get('user_id'):
+        return jsonify({'authenticated': False})
+    
+    conn = get_db()
+    user = fetchone(conn, "SELECT id, username, email, display_name, role, avatar_url, bio, phone, institution, location FROM users WHERE id = %s", (session.get('user_id'),))
+    conn.close()
+    
+    if not user:
+        session.clear()
+        return jsonify({'authenticated': False})
+        
     return jsonify({
-        'authenticated': session.get('authenticated', False),
-        'username': session.get('username'),
-        'role': session.get('role'),
-        'display_name': session.get('display_name')
+        'authenticated': True,
+        'user': user
     })
+
+# ─── USER PROFILE ENDPOINTS ───────────────────────────────────────
+@app.route('/api/user/profile', methods=['GET'])
+def get_user_profile():
+    if not session.get('authenticated') or not session.get('user_id'):
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    conn = get_db()
+    user = fetchone(conn, "SELECT id, username, email, display_name, role, avatar_url, bio, phone, institution, location, created_at FROM users WHERE id = %s", (session['user_id'],))
+    conn.close()
+    
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+        
+    return jsonify(user)
+
+@app.route('/api/user/profile', methods=['PUT'])
+def update_user_profile():
+    if not session.get('authenticated') or not session.get('user_id'):
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    data = request.json or {}
+    display_name = data.get('display_name', '').strip()
+    email = data.get('email', '').strip()
+    bio = data.get('bio', '').strip()
+    phone = data.get('phone', '').strip()
+    institution = data.get('institution', '').strip()
+    location = data.get('location', '').strip()
+    avatar_url = data.get('avatar_url', '').strip()
+
+    if not display_name:
+        return jsonify({'error': 'Display name cannot be empty'}), 400
+    if email and ('@' not in email or '.' not in email):
+        return jsonify({'error': 'Invalid email address'}), 400
+
+    conn = get_db()
+    try:
+        # Check email uniqueness if email is changed
+        existing = fetchone(conn, "SELECT id FROM users WHERE email = %s AND id != %s", (email, session['user_id']))
+        if existing:
+            conn.close()
+            return jsonify({'error': 'Email address is already in use'}), 400
+
+        execute(conn, """
+            UPDATE users 
+            SET display_name = %s, email = %s, bio = %s, phone = %s, institution = %s, location = %s, avatar_url = %s 
+            WHERE id = %s
+        """, (display_name, email, bio, phone, institution, location, avatar_url, session['user_id']))
+        conn.commit()
+
+        # Update session
+        session['display_name'] = display_name
+        session['email'] = email
+
+        updated_user = fetchone(conn, "SELECT id, username, email, display_name, role, avatar_url, bio, phone, institution, location FROM users WHERE id = %s", (session['user_id'],))
+        conn.close()
+        return jsonify({'success': True, 'message': 'Profile updated successfully', 'user': updated_user})
+    except Exception as e:
+        conn.rollback()
+        conn.close()
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/user/change-password', methods=['POST'])
+def change_password():
+    if not session.get('authenticated') or not session.get('user_id'):
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    data = request.json or {}
+    current_password = data.get('current_password', '')
+    new_password = data.get('new_password', '')
+
+    if not current_password or not new_password:
+        return jsonify({'error': 'Both current and new password are required'}), 400
+    if len(new_password) < 6:
+        return jsonify({'error': 'New password must be at least 6 characters'}), 400
+
+    conn = get_db()
+    user = fetchone(conn, "SELECT password_hash FROM users WHERE id = %s", (session['user_id'],))
+    if not user or not check_password_hash(user['password_hash'], current_password):
+        conn.close()
+        return jsonify({'error': 'Current password is incorrect'}), 400
+
+    from werkzeug.security import generate_password_hash
+    pwd_hash = generate_password_hash(new_password, method='pbkdf2:sha256')
+    execute(conn, "UPDATE users SET password_hash = %s WHERE id = %s", (pwd_hash, session['user_id']))
+    conn.commit()
+    conn.close()
+
+    return jsonify({'success': True, 'message': 'Password changed successfully'})
 
 # ─── ARTICLES API ──────────────────────────────────────────────────
 @app.route('/api/articles', methods=['GET'])

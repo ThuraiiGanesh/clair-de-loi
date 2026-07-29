@@ -46,9 +46,21 @@ def initialize_database():
         display_name  TEXT NOT NULL,
         password_hash TEXT NOT NULL,
         role          TEXT NOT NULL DEFAULT 'user',
+        avatar_url    TEXT NOT NULL DEFAULT '',
+        bio           TEXT NOT NULL DEFAULT '',
+        phone         TEXT NOT NULL DEFAULT '',
+        institution   TEXT NOT NULL DEFAULT '',
+        location      TEXT NOT NULL DEFAULT '',
         created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
     """)
+
+    # Migrations for existing database
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS institution TEXT NOT NULL DEFAULT '';")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '';")
 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS articles (

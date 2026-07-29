@@ -181,7 +181,7 @@ export function UserProfilePage(store, router) {
       </div>
     `
     : `
-      <div class="grid-3 grid-stagger" style="margin-top: 1.5rem;">
+      <div class="grid-3 grid-stagger" style="margin-top: 1rem;">
         ${bookmarks.map(a => renderArticleCard(a)).join('')}
       </div>
     `;
@@ -190,16 +190,24 @@ export function UserProfilePage(store, router) {
     ? `<a href="#/admin" class="btn btn-outline" style="font-size:0.85rem; border-radius:6px; padding:0.5rem 1rem;">Admin Portal</a>`
     : '';
 
+  const avatarDisplay = user.avatar_url 
+    ? `<img id="profile-avatar-img" src="${user.avatar_url}" alt="${user.display_name || user.username}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">`
+    : `<div id="profile-avatar-placeholder" style="width: 100%; height: 100%; border-radius: 50%; background: var(--crimson-10); border: 2px solid var(--crimson); display: flex; align-items: center; justify-content: center; font-size: 2.2rem; font-weight: 700; color: var(--crimson);">${(user.display_name || user.username || 'U').charAt(0).toUpperCase()}</div>`;
+
   const html = `
-    <section class="section container" style="padding-top: calc(var(--nav-height) + 2rem); min-height: 80vh;">
-      <div class="apple-reveal" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--warm-2); padding-bottom:1.5rem; margin-bottom:2.5rem; flex-wrap:wrap; gap:1rem;">
+    <section class="section container" style="padding-top: calc(var(--nav-height) + 2rem); min-height: 80vh; padding-bottom: 4rem;">
+      <!-- Page Header -->
+      <div class="apple-reveal" style="display:flex; justify-space-between; align-items:center; border-bottom:1px solid var(--warm-2); padding-bottom:1.5rem; margin-bottom:2.5rem; flex-wrap:wrap; gap:1rem;">
         <div>
           <h1 style="font-size: 2rem;">My Profile</h1>
-          <p style="color:var(--ink-50); font-size:0.9rem; margin-top:0.25rem;">Manage your account and bookmarks</p>
+          <p style="color:var(--ink-50); font-size:0.9rem; margin-top:0.25rem;">Manage your personal account, avatar, details, and bookmarks</p>
         </div>
-        <div style="display:flex; gap:0.5rem;">
+        <div style="display:flex; gap:0.5rem; align-items:center;">
           ${adminPortalLink}
-          <button id="btn-profile-logout" class="btn btn-primary" style="font-size:0.85rem; border-radius:6px; padding:0.5rem 1rem; background: var(--error); border-color: var(--error);">Sign Out</button>
+          <button id="btn-profile-logout" class="btn btn-primary" style="font-size:0.85rem; border-radius:6px; padding:0.5rem 1.25rem; background: var(--error); border-color: var(--error); cursor:pointer;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:0.4rem; vertical-align:-2px;"><path d="9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            Sign Out
+          </button>
         </div>
       </div>
 
@@ -207,64 +215,166 @@ export function UserProfilePage(store, router) {
         
         <!-- USER DETAILS CARD -->
         <div class="apple-reveal" style="background: var(--white); border: 1px solid var(--warm-2); border-radius: 12px; padding: 2rem; box-shadow: var(--shadow-sm);">
-          <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 2rem;">
-            <div style="width: 80px; height: 80px; border-radius: 50%; background: var(--crimson-10); border: 2px solid var(--crimson); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; color: var(--crimson); margin-bottom: 1rem;">
-              ${(user.display_name || user.username || 'U').charAt(0).toUpperCase()}
+          <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 1.5rem;">
+            
+            <!-- Avatar with Hover Upload Icon -->
+            <div style="position: relative; width: 100px; height: 100px; margin-bottom: 1rem;">
+              <div id="avatar-container" style="width: 100px; height: 100px; border-radius: 50%; overflow: hidden; border: 3px solid var(--crimson-30); box-shadow: var(--shadow-sm);">
+                ${avatarDisplay}
+              </div>
+              <label for="avatar-file-input" style="position: absolute; bottom: 0; right: 0; background: var(--crimson); color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid white; box-shadow: var(--shadow-sm);" title="Upload Profile Picture">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+              </label>
+              <input type="file" id="avatar-file-input" accept="image/*" style="display: none;">
             </div>
-            <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--ink);">${user.display_name || user.username}</h2>
+
+            <h2 id="card-display-name" style="font-size: 1.25rem; font-weight: 700; color: var(--ink);">${user.display_name || user.username}</h2>
             <span class="badge" style="background: var(--crimson); color: var(--white); font-size: 0.75rem; text-transform: uppercase; font-weight:600; padding: 0.25rem 0.6rem; border-radius: 4px; margin-top: 0.5rem; display: inline-block;">
               ${getRoleLabel(user.role)}
             </span>
           </div>
 
-          <div style="border-top: 1px solid var(--warm-2); padding-top: 1.5rem;">
-            <div style="margin-bottom: 1rem;">
-              <span style="font-size: 0.75rem; font-weight: 600; color: var(--ink-50); text-transform: uppercase; display: block;">Username</span>
+          <div style="border-top: 1px solid var(--warm-2); padding-top: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+            <div>
+              <span style="font-size: 0.7rem; font-weight: 700; color: var(--ink-50); text-transform: uppercase; display: block; letter-spacing: 0.05em;">Username</span>
               <span style="font-size: 0.95rem; color: var(--ink); font-weight: 500;">@${user.username}</span>
             </div>
-            <div style="margin-bottom: 1rem;">
-              <span style="font-size: 0.75rem; font-weight: 600; color: var(--ink-50); text-transform: uppercase; display: block;">Email</span>
-              <span style="font-size: 0.95rem; color: var(--ink); font-weight: 500;">${user.email || '—'}</span>
+            <div>
+              <span style="font-size: 0.7rem; font-weight: 700; color: var(--ink-50); text-transform: uppercase; display: block; letter-spacing: 0.05em;">Email</span>
+              <span id="card-email" style="font-size: 0.95rem; color: var(--ink); font-weight: 500;">${user.email || '—'}</span>
+            </div>
+            <div>
+              <span style="font-size: 0.7rem; font-weight: 700; color: var(--ink-50); text-transform: uppercase; display: block; letter-spacing: 0.05em;">Institution / School</span>
+              <span id="card-institution" style="font-size: 0.95rem; color: var(--ink); font-weight: 500;">${user.institution || '—'}</span>
+            </div>
+            <div>
+              <span style="font-size: 0.7rem; font-weight: 700; color: var(--ink-50); text-transform: uppercase; display: block; letter-spacing: 0.05em;">Location</span>
+              <span id="card-location" style="font-size: 0.95rem; color: var(--ink); font-weight: 500;">${user.location || '—'}</span>
             </div>
           </div>
         </div>
 
         <!-- TABS AND CONTENT -->
         <div class="apple-reveal" style="transition-delay: 0.1s;">
-          <div class="profile-tabs" style="display: flex; border-bottom: 2px solid var(--warm-2); margin-bottom: 1.5rem; gap: 1.5rem;">
-            <button class="profile-tab-btn active" id="prof-tab-bookmarks" style="padding: 0.75rem 0; border: none; background: none; font-size: 1.1rem; font-family: var(--font-heading); font-weight: 700; color: var(--crimson); border-bottom: 2px solid var(--crimson); cursor: pointer; transition: all 0.3s;">
+          <div class="profile-tabs" style="display: flex; border-bottom: 2px solid var(--warm-2); margin-bottom: 1.5rem; gap: 1.25rem; flex-wrap: wrap;">
+            <button class="profile-tab-btn active" id="prof-tab-edit" style="padding: 0.75rem 0; border: none; background: none; font-size: 1.05rem; font-family: var(--font-heading); font-weight: 700; color: var(--crimson); border-bottom: 2px solid var(--crimson); cursor: pointer; transition: all 0.3s;">
+              Edit Details
+            </button>
+            <button class="profile-tab-btn" id="prof-tab-bookmarks" style="padding: 0.75rem 0; border: none; background: none; font-size: 1.05rem; font-family: var(--font-heading); font-weight: 500; color: var(--ink-50); border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.3s;">
               Saved Articles
             </button>
-            <button class="profile-tab-btn" id="prof-tab-quiz" style="padding: 0.75rem 0; border: none; background: none; font-size: 1.1rem; font-family: var(--font-heading); font-weight: 500; color: var(--ink-50); border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.3s;">
+            <button class="profile-tab-btn" id="prof-tab-quiz" style="padding: 0.75rem 0; border: none; background: none; font-size: 1.05rem; font-family: var(--font-heading); font-weight: 500; color: var(--ink-50); border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.3s;">
               Quiz Performance
+            </button>
+            <button class="profile-tab-btn" id="prof-tab-security" style="padding: 0.75rem 0; border: none; background: none; font-size: 1.05rem; font-family: var(--font-heading); font-weight: 500; color: var(--ink-50); border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.3s;">
+              Security
             </button>
           </div>
 
-          <div id="prof-content-bookmarks" class="profile-tab-content">
+          <!-- TAB 1: EDIT PROFILE FORM -->
+          <div id="prof-content-edit" class="profile-tab-content">
+            <div style="background: var(--white); border: 1px solid var(--warm-2); border-radius: 12px; padding: 2rem; box-shadow: var(--shadow-sm);">
+              <h3 style="font-size: 1.2rem; margin-bottom: 1.25rem; font-family: var(--font-heading); color: var(--ink);">Personal Details</h3>
+
+              <div id="edit-profile-msg" style="display: none; margin-bottom: 1.25rem; padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.85rem;"></div>
+
+              <form id="edit-profile-form">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem;">
+                  <div class="form-group">
+                    <label class="form-label" for="edit-display-name" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Display Name *</label>
+                    <input type="text" id="edit-display-name" class="form-input" required value="${user.display_name || ''}" placeholder="e.g. Jane Doe" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="edit-email" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Email Address *</label>
+                    <input type="email" id="edit-email" class="form-input" required value="${user.email || ''}" placeholder="your@email.com" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem;">
+                  <div class="form-group">
+                    <label class="form-label" for="edit-phone" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Phone Number</label>
+                    <input type="text" id="edit-phone" class="form-input" value="${user.phone || ''}" placeholder="+65 9123 4567" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="edit-institution" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">School / Institution / Firm</label>
+                    <input type="text" id="edit-institution" class="form-input" value="${user.institution || ''}" placeholder="e.g. National University of Singapore" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem;">
+                  <div class="form-group">
+                    <label class="form-label" for="edit-location" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Location</label>
+                    <input type="text" id="edit-location" class="form-input" value="${user.location || ''}" placeholder="e.g. Singapore" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="edit-avatar-url" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Profile Picture URL</label>
+                    <input type="text" id="edit-avatar-url" class="form-input" value="${user.avatar_url || ''}" placeholder="https://example.com/my-photo.jpg" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1.75rem;">
+                  <label class="form-label" for="edit-bio" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Bio / Short Bio</label>
+                  <textarea id="edit-bio" class="form-input" rows="3" placeholder="Tell us about yourself and your interest in law..." style="width: 100%; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0.6rem 0.75rem; font-family: inherit; font-size: 0.9rem;">${user.bio || ''}</textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="height: 44px; padding: 0 2rem; border-radius: 6px; cursor: pointer;">
+                  Save Profile Changes
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- TAB 2: SAVED ARTICLES -->
+          <div id="prof-content-bookmarks" class="profile-tab-content" style="display: none;">
             ${bookmarkListHtml}
           </div>
 
+          <!-- TAB 3: QUIZ PERFORMANCE -->
           <div id="prof-content-quiz" class="profile-tab-content" style="display: none;">
             <div style="display: flex; flex-direction: column; gap: 2rem;">
-              
-              <!-- Badges Container -->
               <div>
                 <h3 style="font-size: 1.2rem; margin-bottom: 1rem; font-family: var(--font-heading);">Achievements & Badges</h3>
                 <div class="badges-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem;" id="badges-container">
                   <div style="color:var(--ink-50); font-size:0.9rem;">Loading achievements...</div>
                 </div>
               </div>
-
-              <!-- History Container -->
               <div>
                 <h3 style="font-size: 1.2rem; margin-bottom: 1rem; font-family: var(--font-heading);">Quiz History</h3>
                 <div id="quiz-history-container">
                   <div style="color:var(--ink-50); font-size:0.9rem;">Loading history...</div>
                 </div>
               </div>
-
             </div>
           </div>
+
+          <!-- TAB 4: SECURITY / PASSWORD CHANGE -->
+          <div id="prof-content-security" class="profile-tab-content" style="display: none;">
+            <div style="background: var(--white); border: 1px solid var(--warm-2); border-radius: 12px; padding: 2rem; box-shadow: var(--shadow-sm); max-width: 500px;">
+              <h3 style="font-size: 1.2rem; margin-bottom: 1.25rem; font-family: var(--font-heading); color: var(--ink);">Change Password</h3>
+
+              <div id="sec-msg" style="display: none; margin-bottom: 1.25rem; padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.85rem;"></div>
+
+              <form id="change-password-form">
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                  <label class="form-label" for="sec-current-pass" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Current Password *</label>
+                  <input type="password" id="sec-current-pass" class="form-input" required placeholder="Enter current password" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                </div>
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                  <label class="form-label" for="sec-new-pass" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">New Password * (Min 6 chars)</label>
+                  <input type="password" id="sec-new-pass" class="form-input" required placeholder="Enter new password" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                </div>
+                <div class="form-group" style="margin-bottom: 1.75rem;">
+                  <label class="form-label" for="sec-confirm-pass" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: var(--ink);">Confirm New Password *</label>
+                  <input type="password" id="sec-confirm-pass" class="form-input" required placeholder="Re-enter new password" style="width: 100%; height: 42px; border-radius: 6px; border: 1px solid var(--warm-3); padding: 0 0.75rem;">
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="height: 44px; padding: 0 2rem; border-radius: 6px; cursor: pointer;">
+                  Update Password
+                </button>
+              </form>
+            </div>
+          </div>
+
         </div>
 
       </div>
@@ -282,36 +392,173 @@ export function UserProfilePage(store, router) {
       });
     }
 
+    // Avatar File Upload Handler
+    const avatarInput = document.getElementById('avatar-file-input');
+    const editAvatarUrl = document.getElementById('edit-avatar-url');
+    if (avatarInput) {
+      avatarInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          if (file.size > 2 * 1024 * 1024) {
+            const { showToast } = window.__cdl_utils || {};
+            if (showToast) showToast('Please select an image smaller than 2MB', 'error');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const dataUrl = event.target.result;
+            if (editAvatarUrl) editAvatarUrl.value = dataUrl;
+            
+            // Update live preview in card
+            const container = document.getElementById('avatar-container');
+            if (container) {
+              container.innerHTML = `<img src="${dataUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">`;
+            }
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+    }
+
     // Tabs switching
+    const tabEdit = document.getElementById('prof-tab-edit');
     const tabBookmarks = document.getElementById('prof-tab-bookmarks');
     const tabQuiz = document.getElementById('prof-tab-quiz');
+    const tabSecurity = document.getElementById('prof-tab-security');
+
+    const contentEdit = document.getElementById('prof-content-edit');
     const contentBookmarks = document.getElementById('prof-content-bookmarks');
     const contentQuiz = document.getElementById('prof-content-quiz');
+    const contentSecurity = document.getElementById('prof-content-security');
 
-    if (tabBookmarks && tabQuiz && contentBookmarks && contentQuiz) {
-      tabBookmarks.addEventListener('click', () => {
-        tabBookmarks.classList.add('active');
-        tabBookmarks.style.color = 'var(--crimson)';
-        tabBookmarks.style.borderBottomColor = 'var(--crimson)';
-        tabQuiz.classList.remove('active');
-        tabQuiz.style.color = 'var(--ink-50)';
-        tabQuiz.style.borderBottomColor = 'transparent';
-        contentBookmarks.style.display = 'block';
-        contentQuiz.style.display = 'none';
+    const allTabs = [
+      { btn: tabEdit, content: contentEdit },
+      { btn: tabBookmarks, content: contentBookmarks },
+      { btn: tabQuiz, content: contentQuiz, onShow: loadQuizPerformanceData },
+      { btn: tabSecurity, content: contentSecurity }
+    ];
+
+    allTabs.forEach(tab => {
+      if (tab.btn && tab.content) {
+        tab.btn.addEventListener('click', () => {
+          allTabs.forEach(t => {
+            if (t.btn && t.content) {
+              t.btn.classList.remove('active');
+              t.btn.style.color = 'var(--ink-50)';
+              t.btn.style.borderBottomColor = 'transparent';
+              t.content.style.display = 'none';
+            }
+          });
+          tab.btn.classList.add('active');
+          tab.btn.style.color = 'var(--crimson)';
+          tab.btn.style.borderBottomColor = 'var(--crimson)';
+          tab.content.style.display = 'block';
+          if (tab.onShow) tab.onShow();
+        });
+      }
+    });
+
+    // Handle Profile Edit Submit
+    const editForm = document.getElementById('edit-profile-form');
+    const editMsg = document.getElementById('edit-profile-msg');
+    if (editForm) {
+      editForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (editMsg) editMsg.style.display = 'none';
+
+        const profileData = {
+          display_name: document.getElementById('edit-display-name').value.trim(),
+          email: document.getElementById('edit-email').value.trim(),
+          phone: document.getElementById('edit-phone').value.trim(),
+          institution: document.getElementById('edit-institution').value.trim(),
+          location: document.getElementById('edit-location').value.trim(),
+          avatar_url: document.getElementById('edit-avatar-url').value.trim(),
+          bio: document.getElementById('edit-bio').value.trim()
+        };
+
+        const res = await store.updateProfile(profileData);
+        if (res.success) {
+          if (editMsg) {
+            editMsg.className = 'login-success';
+            editMsg.style.background = 'rgba(45, 138, 78, 0.08)';
+            editMsg.style.borderLeft = '3px solid var(--success)';
+            editMsg.style.color = 'var(--success)';
+            editMsg.textContent = res.message || 'Profile updated successfully!';
+            editMsg.style.display = 'block';
+          }
+          // Update sidebar card elements
+          const cardName = document.getElementById('card-display-name');
+          const cardEmail = document.getElementById('card-email');
+          const cardInst = document.getElementById('card-institution');
+          const cardLoc = document.getElementById('card-location');
+
+          if (cardName) cardName.textContent = profileData.display_name;
+          if (cardEmail) cardEmail.textContent = profileData.email || '—';
+          if (cardInst) cardInst.textContent = profileData.institution || '—';
+          if (cardLoc) cardLoc.textContent = profileData.location || '—';
+
+          const { showToast } = window.__cdl_utils || {};
+          if (showToast) showToast('Profile saved successfully!');
+        } else {
+          if (editMsg) {
+            editMsg.className = 'login-error';
+            editMsg.style.background = 'rgba(196, 64, 64, 0.08)';
+            editMsg.style.borderLeft = '3px solid var(--error)';
+            editMsg.style.color = 'var(--error)';
+            editMsg.textContent = res.error || 'Failed to update profile.';
+            editMsg.style.display = 'block';
+          }
+        }
       });
+    }
 
-      tabQuiz.addEventListener('click', async () => {
-        tabQuiz.classList.add('active');
-        tabQuiz.style.color = 'var(--crimson)';
-        tabQuiz.style.borderBottomColor = 'var(--crimson)';
-        tabBookmarks.classList.remove('active');
-        tabBookmarks.style.color = 'var(--ink-50)';
-        tabBookmarks.style.borderBottomColor = 'transparent';
-        contentBookmarks.style.display = 'none';
-        contentQuiz.style.display = 'block';
+    // Handle Password Change Submit
+    const changePassForm = document.getElementById('change-password-form');
+    const secMsg = document.getElementById('sec-msg');
+    if (changePassForm) {
+      changePassForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (secMsg) secMsg.style.display = 'none';
 
-        // Load quiz attempts & badges
-        await loadQuizPerformanceData();
+        const currPass = document.getElementById('sec-current-pass').value;
+        const newPass = document.getElementById('sec-new-pass').value;
+        const confirmPass = document.getElementById('sec-confirm-pass').value;
+
+        if (newPass !== confirmPass) {
+          if (secMsg) {
+            secMsg.className = 'login-error';
+            secMsg.style.background = 'rgba(196, 64, 64, 0.08)';
+            secMsg.style.borderLeft = '3px solid var(--error)';
+            secMsg.style.color = 'var(--error)';
+            secMsg.textContent = 'New passwords do not match.';
+            secMsg.style.display = 'block';
+          }
+          return;
+        }
+
+        const res = await store.changePassword(currPass, newPass);
+        if (res.success) {
+          if (secMsg) {
+            secMsg.className = 'login-success';
+            secMsg.style.background = 'rgba(45, 138, 78, 0.08)';
+            secMsg.style.borderLeft = '3px solid var(--success)';
+            secMsg.style.color = 'var(--success)';
+            secMsg.textContent = 'Password updated successfully!';
+            secMsg.style.display = 'block';
+          }
+          changePassForm.reset();
+          const { showToast } = window.__cdl_utils || {};
+          if (showToast) showToast('Password changed!');
+        } else {
+          if (secMsg) {
+            secMsg.className = 'login-error';
+            secMsg.style.background = 'rgba(196, 64, 64, 0.08)';
+            secMsg.style.borderLeft = '3px solid var(--error)';
+            secMsg.style.color = 'var(--error)';
+            secMsg.textContent = res.error || 'Failed to update password.';
+            secMsg.style.display = 'block';
+          }
+        }
       });
     }
 
@@ -323,7 +570,6 @@ export function UserProfilePage(store, router) {
       try {
         const attempts = await store.loadMyQuizAttempts();
 
-        // Check earned status
         const hasFirstSteps = attempts.some(a => a.difficulty === 'easy');
         const hasLegalAnalyst = attempts.some(a => a.difficulty === 'medium' && a.score === a.total_questions);
         const hasConstitutionalScholar = attempts.some(a => a.difficulty === 'hard' && a.score === a.total_questions);
@@ -352,7 +598,6 @@ export function UserProfilePage(store, router) {
           }
         ];
 
-        // Render badges
         badgesContainer.innerHTML = badges.map(b => `
           <div class="achievement-card ${b.unlocked ? 'unlocked' : 'locked'}" style="padding:1.25rem; border:1px solid ${b.unlocked ? 'var(--crimson-30)' : 'var(--warm-3)'}; border-radius:8px; background:${b.unlocked ? 'var(--white)' : 'rgba(26,26,26,0.03)'}; opacity:${b.unlocked ? '1' : '0.6'}; display:flex; flex-direction:column; gap:0.5rem; text-align:center; position:relative; overflow:hidden;">
             <div style="font-size: 2.25rem; margin-bottom:0.25rem; filter: ${b.unlocked ? 'none' : 'grayscale(100%)'}">${b.emoji}</div>
@@ -364,7 +609,6 @@ export function UserProfilePage(store, router) {
           </div>
         `).join('');
 
-        // Render history
         if (attempts.length === 0) {
           historyContainer.innerHTML = `
             <div style="padding: 2rem; text-align: center; border: 1px dashed var(--warm-3); border-radius: 8px; color: var(--ink-50); font-size:0.9rem;">
@@ -425,7 +669,6 @@ export function UserProfilePage(store, router) {
             </div>
           `;
         }
-
       } catch (e) {
         console.error("Failed to render quiz performance details:", e);
         badgesContainer.innerHTML = '<div style="color:var(--error);">Failed to load achievements.</div>';

@@ -109,7 +109,7 @@ async function renderPage(route, params) {
           ${renderFooter()}
         </div>
       `;
-      bindHeaderEvents();
+      bindHeaderEvents(store, router);
       bindFooterEvents(store);
       break;
 

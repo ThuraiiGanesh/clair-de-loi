@@ -109,7 +109,7 @@ export const CATEGORIES = [
 export const SOCIAL_LINKS = {
   instagram_sg: 'https://www.instagram.com/clairdeloi.singapore/',
   instagram_main: 'https://www.instagram.com/clairdeloi/',
-  linkedin: 'https://www.linkedin.com/company/clair-de-loi-singapore/',
+  linkedin: '#',
   email: 'clairdeloisingapore@gmail.com'
 };
 

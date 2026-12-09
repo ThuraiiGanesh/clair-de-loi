@@ -3,11 +3,16 @@
    SPA Router initialization, page rendering, layout management
    =================================================================== */
 import { Router, ArticleStore, initAnimations, showToast } from './utils.js';
+import { initReveal } from './reveal.js';
+import { loadContent } from './content.js';
+import { AdminSiteContentPage } from './admin-content.js';
 import { renderHeader, renderFooter, bindHeaderEvents, bindFooterEvents } from './ui.js';
-import { HomePage, MissionPage, ArticlesPage, ArticleViewPage, ContactPage, LinksPage, NotFoundPage, QuizPage, AuthorProfilePage } from './pages.js';
+import { MissionPage, ArticlesPage, ArticleViewPage, ContactPage, LinksPage, NotFoundPage, QuizPage, AuthorProfilePage } from './pages.js';
 import { AdminDashboardPage, AdminArticlesPage, AdminQuizPage, AdminCommentsPage, AdminGlossaryPage, AdminSubscribersPage, renderAdminLayout } from './admin.js';
 import { AuthPage, UserProfilePage } from './auth.js';
 import { initChatbot } from './chatbot.js';
+import { HomePage, GlossaryPage } from './home.js';
+import { OpportunitiesPage, AdminOpportunitiesPage, updateOpportunityBadge } from './opportunities.js';
 
 // ─── INITIALIZATION ──────────────────────────────────────────────
 const store = new ArticleStore();
@@ -24,7 +29,12 @@ router.add('/articles', () => ArticlesPage(store), { layout: 'public' });
 router.add('/article/:id', (params) => ArticleViewPage(store, params), { layout: 'public' });
 router.add('/author/:name', (params) => AuthorProfilePage(store, params), { layout: 'public' });
 router.add('/quiz', () => QuizPage(store), { layout: 'public' });
+router.add('/glossary', () => GlossaryPage(store), { layout: 'public' });
 router.add('/contact', () => ContactPage(), { layout: 'public' });
+router.add('/opportunities', () => OpportunitiesPage(store, {}), { layout: 'public' });
+router.add('/opportunities/:view', (params) => OpportunitiesPage(store, params), { layout: 'public' });
+router.add('/opportunities/view/:id', (params) => OpportunitiesPage(store, { view: 'view', id: params.id }), { layout: 'public' });
+router.add('/internships', () => OpportunitiesPage(store, {}), { layout: 'public' });
 router.add('/links', () => LinksPage(store), { layout: 'none' });
 
 // Auth and User routes
@@ -38,6 +48,8 @@ router.add('/admin/quiz', () => AdminQuizPage(store, router), { layout: 'admin' 
 router.add('/admin/comments', () => AdminCommentsPage(store, router), { layout: 'admin' });
 router.add('/admin/glossary', () => AdminGlossaryPage(store, router), { layout: 'admin' });
 router.add('/admin/subscribers', () => AdminSubscribersPage(store, router), { layout: 'admin' });
+router.add('/admin/opportunities', () => AdminOpportunitiesPage(store, router), { layout: 'admin' });
+router.add('/admin/content', () => AdminSiteContentPage(), { layout: 'admin' });
 
 // 404
 router.setNotFound(() => NotFoundPage());
@@ -115,6 +127,7 @@ async function renderPage(route, params) {
 
     case 'admin':
       app.innerHTML = renderAdminLayout(page.html, path);
+      updateOpportunityBadge();
       break;
 
     case 'none':
@@ -131,7 +144,7 @@ async function renderPage(route, params) {
   }
 
   // Re-initialize animations
-  setTimeout(() => initAnimations(), 100);
+  setTimeout(() => { initAnimations(); initReveal(); }, 100);
 
   // Update document title
   updateTitle(path);
@@ -143,7 +156,14 @@ function updateTitle(path) {
     '/mission': 'Our Mission — Clair De Loi',
     '/articles': 'The Archive — Clair De Loi',
     '/quiz': 'Legal Quiz — Clair De Loi',
+    '/glossary': 'Glossary — Clair De Loi',
     '/contact': 'Contact Us — Clair De Loi',
+    '/opportunities': 'Opportunities for Students — Clair De Loi',
+    '/opportunities/match': 'Match — Opportunities — Clair De Loi',
+    '/opportunities/saved': 'Saved Opportunities — Clair De Loi',
+    '/opportunities/submit': 'Submit an Opportunity — Clair De Loi',
+    '/admin/opportunities': 'Opportunities — Clair De Loi Admin',
+    '/admin/content': 'Site content — Clair De Loi Admin',
     '/links': 'Links — Clair De Loi',
     '/admin': 'Dashboard — Clair De Loi Admin',
     '/admin/articles': 'Articles — Clair De Loi Admin',
@@ -171,7 +191,7 @@ function updateTitle(path) {
 document.addEventListener('DOMContentLoaded', async () => {
   // Load data and auth state from Flask backend
   try {
-    await store.checkAuth();
+    await Promise.all([store.checkAuth(), loadContent()]);
     await store.load();
   } catch (e) {
     console.error("Initialization error:", e);

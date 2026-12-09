@@ -2,6 +2,8 @@
    CLAIR DE LOI — Public Pages
    Home, Mission, Articles, ArticleView, Contact, Links, 404, Legal Quiz
    =================================================================== */
+import { tabHeader } from './home.js';
+import { isOverridden } from './content.js';
 import { formatDate, formatCategory, CATEGORIES, SOCIAL_LINKS, LOGO_URL, t, isBookmarked, highlightGlossaryTerms, escapeHtml } from './utils.js';
 import { renderArticleCard } from './ui.js';
 
@@ -126,6 +128,7 @@ export function HomePage(store) {
 // ─── MISSION PAGE ────────────────────────────────────────────────
 export function MissionPage() {
   const html = `
+    <div class="cd-wrap cd-tab-top">${tabHeader('about', { asH1: false })}</div>
     <div class="section mission-hero">
       <div class="mission-watermark">CLARITY</div>
       <div class="container">
@@ -182,13 +185,9 @@ export function ArticlesPage(store) {
   const archiveCategories = [...CATEGORIES, { key: 'saved', label: t('cat_saved') }];
 
   const html = `
-    <section class="section container" style="padding-top: calc(var(--nav-height) + 2rem);">
+    <section class="section container cd-under-tab" style="padding-top: 2rem;">
+      ${tabHeader('articles', isOverridden('tab.articles.blurb') ? {} : { blurb: t('archive_subtitle') })}
       <div class="apple-reveal">
-        <div style="width:40px;height:2px;background:var(--crimson);margin-bottom:1rem;"></div>
-        <h1>${t('archive_title')}</h1>
-        <p style="color:var(--ink-70);margin-top:0.75rem;max-width:560px;">
-          ${t('archive_subtitle')}
-        </p>
 
         <!-- Dynamic Category Filters (including Saved) -->
         <div class="category-filters" id="category-filters">
@@ -767,7 +766,8 @@ export function NotFoundPage() {
 // ─── LEGAL LITERACY QUIZ PAGE ────────────────────────────────────
 export function QuizPage(store) {
   const html = `
-    <section class="section container" style="padding-top: calc(var(--nav-height) + 2rem); min-height: 80vh; display: flex; align-items: center; justify-content: center;">
+    <div class="cd-wrap cd-tab-top">${tabHeader('quiz')}</div>
+    <section class="section container" style="padding-top: 1rem; min-height: 60vh; display: flex; align-items: flex-start; justify-content: center;">
       <div class="quiz-wrapper apple-reveal" id="quiz-wrapper" style="width: 100%; max-width: 640px;">
         <!-- Dynamic steps render here -->
       </div>

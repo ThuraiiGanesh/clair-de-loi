@@ -2,26 +2,24 @@
    CLAIR DE LOI — UI Components
    Header, Footer, Article Card, Language Switcher, Global Bookmark Handler
    =================================================================== */
-import { LOGO_URL, SOCIAL_LINKS, formatDate, formatCategory, t, getLang, setLang, isBookmarked, toggleBookmark, showToast } from './utils.js';
+import { LOGO_URL, SOCIAL_LINKS, formatDate, formatCategory, t, getLang, setLang, isBookmarked, toggleBookmark, showToast, escapeHtml } from './utils.js';
 
 const LOGO_EXTERNAL = 'https://media.base44.com/images/public/user_69f5970e46da90d039d8c527/808d1a7a2_ClairDeLoiLogo.jpeg';
 
 // ─── HEADER ──────────────────────────────────────────────────────
 export function renderHeader(currentPath, store) {
+  // Order and labels follow the Homepage Redesign: Articles, Glossary, Legal Quiz, Opportunities, About
   const navItems = [
-    { key: 'home', path: '/' },
-    { key: 'mission', path: '/mission' },
-    { key: 'articles', path: '/articles' },
-    { key: 'quiz_nav', path: '/quiz' },
-    { key: 'contact', path: '/contact' }
+    { path: '/articles', labels: { en: 'Articles', zh: '文章', ms: 'Artikel', ta: 'கட்டுரைகள்' } },
+    { path: '/glossary', labels: { en: 'Glossary', zh: '词汇表', ms: 'Glosari', ta: 'சொற்களஞ்சியம்' } },
+    { path: '/quiz', labels: { en: 'Legal Quiz', zh: '法律问答', ms: 'Kuiz Undang2', ta: 'சட்ட வினாடிவினா' } },
+    { path: '/opportunities', labels: { en: 'Opportunities', zh: '实习机会', ms: 'Peluang', ta: 'வாய்ப்புகள்' } },
+    { path: '/mission', labels: { en: 'About', zh: '关于我们', ms: 'Tentang', ta: 'எங்களைப் பற்றி' } }
   ];
-
-  const isActive = (path) => {
-    if (path === '/') return currentPath === '/';
-    return currentPath.startsWith(path);
-  };
-
+  const label = item => item.labels[getLang()] || item.labels.en;
+  const isActive = (path) => currentPath.startsWith(path) || (path === '/opportunities' && currentPath.startsWith('/internships'));
   const currentLang = getLang().toUpperCase();
+  const LOGO = '/static/images/cdl/';
 
   let authLinks = '';
   let mobileAuthLinks = '';
@@ -29,47 +27,33 @@ export function renderHeader(currentPath, store) {
     const isStaff = store.isAdminOrEditorOrWriter();
     const user = store.currentUser || {};
     const displayName = user.display_name || user.username || 'Profile';
-    const avatarImg = user.avatar_url 
-      ? `<img src="${user.avatar_url}" style="width:24px; height:24px; border-radius:50%; object-fit:cover; vertical-align:-5px; margin-right:6px;">`
-      : `<span style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:var(--crimson-10); color:var(--crimson); font-size:11px; font-weight:bold; margin-right:6px; vertical-align:-4px;">${displayName.charAt(0).toUpperCase()}</span>`;
-
     authLinks = `
-      <a href="#/profile" class="nav-link ${isActive('/profile') ? 'active' : ''}" style="display:inline-flex; align-items:center;">
-        ${avatarImg}
-        <span>${displayName}</span>
-      </a>
-      ${isStaff ? `<a href="#/admin" class="nav-link" style="color: var(--crimson); font-weight: bold;">Portal</a>` : ''}
-      <button id="nav-btn-logout" class="nav-link" style="background:none; border:none; padding:0; font:inherit; cursor:pointer; color:var(--ink-50);" title="Sign Out">Sign Out</button>
-    `;
+      <a href="#/profile" class="cd-bracket cd-nav-btn ${isActive('/profile') ? 'is-on' : ''}"><span class="cd-sq"></span>${escapeHtml(displayName)}</a>
+      ${isStaff ? `<a href="#/admin" class="cd-bracket cd-nav-btn"><span class="cd-sq"></span>Portal</a>` : ''}
+      <button id="nav-btn-logout" class="cd-nav-text" title="Sign out">Sign out</button>`;
     mobileAuthLinks = `
-      <a href="#/profile" class="mobile-nav-link ${isActive('/profile') ? 'active' : ''}">My Profile (${displayName})</a>
-      ${isStaff ? `<a href="#/admin" class="mobile-nav-link" style="color: var(--crimson); font-weight: bold;">Admin Portal</a>` : ''}
-      <button id="mobile-nav-btn-logout" class="mobile-nav-link" style="background:none; border:none; padding:0; font:inherit; cursor:pointer; text-align:left; color:var(--error);">Sign Out</button>
-    `;
+      <a href="#/profile" class="mobile-nav-link ${isActive('/profile') ? 'active' : ''}">My profile (${escapeHtml(displayName)})</a>
+      ${isStaff ? `<a href="#/admin" class="mobile-nav-link">Admin portal</a>` : ''}
+      <button id="mobile-nav-btn-logout" class="mobile-nav-link cd-mobile-logout">Sign out</button>`;
   } else {
-    authLinks = `<a href="#/login" class="nav-link ${isActive('/login') ? 'active' : ''}">Sign In</a>`;
-    mobileAuthLinks = `<a href="#/login" class="mobile-nav-link ${isActive('/login') ? 'active' : ''}">Sign In</a>`;
+    authLinks = `<a href="#/login" class="cd-bracket cd-nav-btn ${isActive('/login') ? 'is-on' : ''}"><span class="cd-sq"></span>Log in</a>`;
+    mobileAuthLinks = `<a href="#/login" class="mobile-nav-link ${isActive('/login') ? 'active' : ''}">Log in</a>`;
   }
 
   return `
-    <header class="site-header" id="site-header">
-      <nav class="nav-inner">
-        <a class="nav-brand" href="#/" aria-label="Clair De Loi Home">
-          <img src="${LOGO_EXTERNAL}" alt="Clair De Loi" onerror="this.style.display='none'">
-          <span class="nav-brand-text">Clair De Loi</span>
+    <header class="site-header cd-nav" id="site-header">
+      <nav class="cd-nav-inner" aria-label="Main">
+        <a class="cd-brand" href="#/" aria-label="Clair De Loi home">
+          <img src="${LOGO}logo-mark.webp" alt="" class="cd-brand-mark">
+          <img src="${LOGO}logo-word.webp" alt="Clair De Loi" class="cd-brand-word">
         </a>
-        <div class="nav-links">
-          ${navItems.map(item => `
-            <a href="#${item.path}" class="nav-link ${isActive(item.path) ? 'active' : ''}">${t(item.key)}</a>
-          `).join('')}
+        <div class="cd-nav-links">
+          ${navItems.map(item => `<a href="#${item.path}" class="cd-nav-link ${isActive(item.path) ? 'is-on' : ''}" ${isActive(item.path) ? 'aria-current="page"' : ''}>${label(item)}</a>`).join('')}
+        </div>
+        <div class="cd-nav-right">
           ${authLinks}
-          
-          <!-- Desktop Language Dropdown -->
-          <div class="lang-switcher">
-            <button class="lang-selected-btn" id="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="Select Language">
-              <span>${currentLang}</span>
-              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
+          <div class="lang-switcher cd-lang">
+            <button class="cd-nav-text" id="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="Select language">${currentLang} ▾</button>
             <div class="lang-dropdown" id="lang-dropdown">
               <button class="lang-opt ${getLang() === 'en' ? 'active' : ''}" data-lang="en">EN (English)</button>
               <button class="lang-opt ${getLang() === 'zh' ? 'active' : ''}" data-lang="zh">中文 (Chinese)</button>
@@ -78,18 +62,14 @@ export function renderHeader(currentPath, store) {
             </div>
           </div>
         </div>
-        <button class="hamburger" id="hamburger" aria-label="Toggle Menu" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
+        <button class="hamburger cd-hamburger" id="hamburger" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
       </nav>
-      <div class="mobile-nav-overlay" id="mobile-nav">
-        ${navItems.map(item => `
-          <a href="#${item.path}" class="mobile-nav-link ${isActive(item.path) ? 'active' : ''}">${t(item.key)}</a>
-        `).join('')}
+      <div class="mobile-nav-overlay cd-mobile-nav" id="mobile-nav">
+        <a href="#/" class="mobile-nav-link ${currentPath === '/' ? 'active' : ''}">Home</a>
+        ${navItems.map(item => `<a href="#${item.path}" class="mobile-nav-link ${isActive(item.path) ? 'active' : ''}">${label(item)}</a>`).join('')}
+        <a href="#/contact" class="mobile-nav-link ${isActive('/contact') ? 'active' : ''}">${t('contact')}</a>
         ${mobileAuthLinks}
-        <a href="#/links" class="mobile-nav-link" style="font-size:1.25rem; color: var(--crimson);">${t('link_hub')}</a>
-        
-        <!-- Mobile Language Selector Pills -->
+        <a href="#/links" class="mobile-nav-link">${t('link_hub')}</a>
         <div class="mobile-lang-pills">
           <button class="lang-pill-btn ${getLang() === 'en' ? 'active' : ''}" data-lang="en">EN</button>
           <button class="lang-pill-btn ${getLang() === 'zh' ? 'active' : ''}" data-lang="zh">中文</button>
@@ -189,55 +169,27 @@ export function bindHeaderEvents(store, router) {
 export function renderFooter() {
   const year = new Date().getFullYear();
   return `
-    <footer class="site-footer">
-      <div class="container">
-        <div class="footer-grid">
-          <div class="footer-brand-col">
-            <img src="${LOGO_URL}" alt="Clair De Loi" class="footer-brand-logo" onerror="this.style.display='none'">
-            <p class="footer-tagline">${t('tagline')}</p>
-            <p class="footer-desc">${t('footer_desc')}</p>
-          </div>
-          <div>
-            <h4 class="footer-heading">${t('navigate')}</h4>
-            <a href="#/" class="footer-link">${t('home')}</a>
-            <a href="#/mission" class="footer-link">${t('mission')}</a>
-            <a href="#/articles" class="footer-link">${t('articles')}</a>
-            <a href="#/quiz" class="footer-link">${t('quiz_nav')}</a>
-            <a href="#/contact" class="footer-link">${t('contact')}</a>
-            <a href="#/links" class="footer-link">${t('links')}</a>
-          </div>
-          <div>
-            <h4 class="footer-heading">${t('follow_us')}</h4>
-            <a href="${SOCIAL_LINKS.instagram_sg}" target="_blank" rel="noopener noreferrer" class="footer-social-link">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
-              Instagram (Singapore)
-            </a>
-            <a href="${SOCIAL_LINKS.instagram_main}" target="_blank" rel="noopener noreferrer" class="footer-social-link">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
-              Instagram (Main)
-            </a>
-            <span class="footer-social-link" style="cursor: default;" title="LinkedIn">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>
-              LinkedIn
-            </span>
-          </div>
-          <div class="footer-newsletter-col">
-            <h4 class="footer-heading">Newsletter Alerts</h4>
-            <p style="font-size:0.8rem; color:rgba(255,255,255,0.7); line-height:1.45; margin-bottom:1rem;">
-              Subscribe to receive notifications when we release new articles.
-            </p>
-            <form id="footer-newsletter-form" style="display:flex; gap:0.5rem; flex-direction:column;">
-              <input type="email" id="newsletter-email" required placeholder="your@email.com" style="padding:0.5rem 0.75rem; border:1px solid rgba(255,255,255,0.3); border-radius:4px; font-size:0.8rem; background:rgba(255,255,255,0.1); color:var(--white); height:38px; width:100%;">
-              <button type="submit" class="btn btn-outline btn-sm" style="height:38px; border-radius:4px; font-size:0.8rem; font-weight:600; background:var(--white); color:var(--crimson); border-color:var(--white); display:flex; align-items:center; justify-content:center; transition:all 0.3s;">
-                Subscribe
-              </button>
-            </form>
-          </div>
-        </div>
-        <div class="footer-bottom">
-          &copy; ${year} Clair De Loi. All rights reserved.
-        </div>
+    <footer class="site-footer cd-footer">
+      <div class="cd-footer-top">
+        <span class="cd-footer-brand"><img src="/static/images/cdl/logo-mark-light.webp" alt=""><img src="/static/images/cdl/logo-word-light.webp" alt="Clair De Loi" class="cd-footer-word"></span>
+        <a class="cd-footer-mail" href="mailto:clairdeloisingapore@gmail.com">clairdeloisingapore@gmail.com</a>
       </div>
+      <div class="cd-footer-grid">
+        <p class="cd-footer-tag">${t('tagline')}</p>
+        <nav class="cd-footer-links" aria-label="Footer">
+          <a href="#/articles">Articles</a><a href="#/glossary">Glossary</a><a href="#/quiz">Legal Quiz</a><a href="#/opportunities">Opportunities</a>
+          <a href="#/opportunities/submit">Post an opportunity</a><a href="#/mission">About</a><a href="#/contact">${t('contact')}</a><a href="#/links">${t('links')}</a>
+        </nav>
+        <nav class="cd-footer-links" aria-label="Social">
+          <a href="${SOCIAL_LINKS.instagram_sg}" target="_blank" rel="noopener noreferrer">Instagram (Singapore)</a>
+          <a href="${SOCIAL_LINKS.instagram_main}" target="_blank" rel="noopener noreferrer">Instagram (Main)</a>
+        </nav>
+        <form id="footer-newsletter-form" class="cd-footer-news">
+          <label for="newsletter-email">New article alerts</label>
+          <div><input type="email" id="newsletter-email" required placeholder="your@email.com"><button type="submit">Subscribe</button></div>
+        </form>
+      </div>
+      <div class="cd-footer-bottom">&copy; ${year} Clair De Loi. All rights reserved.</div>
     </footer>
   `;
 }

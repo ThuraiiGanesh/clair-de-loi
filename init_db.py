@@ -144,6 +144,68 @@ def initialize_database():
     )
     """)
 
+    # Opportunities portal: listings for students aged 15-19.
+    # Organisations submit (status 'pending'); staff approve ('published'),
+    # ask for changes ('changes_requested') or reject ('rejected').
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS opportunities (
+        id                 SERIAL PRIMARY KEY,
+        ref                TEXT UNIQUE,
+        status             TEXT NOT NULL DEFAULT 'pending',
+        title              TEXT NOT NULL,
+        org_name           TEXT NOT NULL,
+        uen                TEXT NOT NULL DEFAULT '',
+        org_type           TEXT NOT NULL DEFAULT '',
+        website            TEXT NOT NULL DEFAULT '',
+        contact_name       TEXT NOT NULL DEFAULT '',
+        contact_email      TEXT NOT NULL DEFAULT '',
+        opp_type           TEXT NOT NULL DEFAULT 'Internship',
+        interest           TEXT NOT NULL DEFAULT '',
+        duration_kind      TEXT NOT NULL DEFAULT 'fixed',
+        duration_min_weeks REAL,
+        duration_max_weeks REAL,
+        duration_text      TEXT NOT NULL DEFAULT '',
+        start_text         TEXT NOT NULL DEFAULT '',
+        deadline           DATE,
+        apply_url          TEXT NOT NULL DEFAULT '',
+        location           TEXT NOT NULL DEFAULT '',
+        work_mode          TEXT NOT NULL DEFAULT 'On-site',
+        age_min            INTEGER NOT NULL DEFAULT 15,
+        age_max            INTEGER NOT NULL DEFAULT 19,
+        allowance          TEXT NOT NULL DEFAULT '',
+        hours              TEXT NOT NULL DEFAULT '',
+        summary            TEXT NOT NULL DEFAULT '',
+        description        TEXT NOT NULL DEFAULT '',
+        admin_note         TEXT NOT NULL DEFAULT '',
+        submitter_ip       TEXT NOT NULL DEFAULT '',
+        created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at        TIMESTAMPTZ
+    )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS opportunities_status_idx ON opportunities (status)")
+    # v2 fields: featured banner, places, tasks, the organisation's own posting, photos, custom type
+    for col, ddl in [('featured', 'BOOLEAN NOT NULL DEFAULT FALSE'), ('places', 'INTEGER'), ('tasks', "TEXT NOT NULL DEFAULT ''"),
+                     ('posting_url', "TEXT NOT NULL DEFAULT ''"), ('photo_urls', "TEXT NOT NULL DEFAULT ''"), ('type_other', "TEXT NOT NULL DEFAULT ''")]:
+        cur.execute(f"ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS {col} {ddl}")
+
+    # Site content edited from Admin -> Site content (text overrides, age range, pictures)
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS site_settings (
+        key        TEXT PRIMARY KEY,
+        value      TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """)
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS site_images (
+        key        TEXT PRIMARY KEY,
+        mime       TEXT NOT NULL,
+        data       BYTEA NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """)
+
     print("All tables created (or already exist).")
 
     # ─── SEED ADMIN USER ───────────────────────────────────────────────

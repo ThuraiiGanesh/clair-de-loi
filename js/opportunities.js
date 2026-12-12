@@ -329,7 +329,7 @@ export function OpportunitiesPage(appStore, params = {}) {
   const hero = view === 'browse' ? `
     <section class="op-hero" data-enter>
       <div class="op-wrap">
-        <a class="op-pill" href="#/opportunities/submit"><span class="op-pill-new">New</span>${esc(C('opp.pill'))} ${ico('arrow', 14)}</a>
+        <a class="op-pill" href="#/opportunities/submit"><span class="op-pill-new">New</span><span class="op-pill-text">${esc(C('opp.pill'))}</span>${ico('arrow', 14)}</a>
         <h1 class="op-h1"><span class="op-line">${esc(C('opp.hero_line1'))}</span><span class="op-line"><em>${esc(C('opp.hero_line2'))}</em></span></h1>
         <p class="op-lead">${esc(C('opp.intro'))}</p>
         <form class="op-search" id="op-search" role="search">

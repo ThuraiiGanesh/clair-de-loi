@@ -47,7 +47,8 @@ def _sniff(data):
 
 
 def _can_edit():
-    return session.get('authenticated') and session.get('role') in ('admin', 'editor')
+    return (session.get('authenticated') and session.get('role') in ('admin', 'editor')
+            and not session.get('must_change_pw'))
 
 
 def load_overrides(conn, fetchone):

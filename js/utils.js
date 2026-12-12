@@ -317,6 +317,7 @@ export class ArticleStore {
       if (res.ok) {
         const data = await res.json();
         this.authenticated = data.authenticated;
+        this.mustChangePassword = !!data.must_change_password;
         if (this.authenticated) {
           this.currentUser = data.user || {
             username: data.username,
@@ -331,13 +332,10 @@ export class ArticleStore {
         sessionStorage.setItem(this.AUTH_KEY, this.authenticated ? 'true' : 'false');
       }
     } catch (e) {
-      console.warn("Auth check request failed. Falling back to sessionStorage.", e);
-      this.authenticated = sessionStorage.getItem(this.AUTH_KEY) === 'true';
-      if (this.authenticated) {
-        this.currentUser = JSON.parse(sessionStorage.getItem(this.USER_KEY) || 'null');
-      } else {
-        this.currentUser = null;
-      }
+      // Never trust the browser's own copy for access: without the server's answer, treat as signed out
+      console.warn("Auth check request failed.", e);
+      this.authenticated = false;
+      this.currentUser = null;
     }
     return this.authenticated;
   }
@@ -361,6 +359,7 @@ export class ArticleStore {
       if (res.ok) {
         const data = await res.json();
         this.authenticated = true;
+        this.mustChangePassword = !!data.must_change_password;
         this.currentUser = data.user || {
           username: username.includes('@') ? (data.username || username) : username,
           role: data.role,
@@ -374,18 +373,6 @@ export class ArticleStore {
       console.warn("Login request failed. Trying local fallback.", e);
     }
 
-    // Fallback credentials for standalone client-side execution
-    if (username === 'admin' && password === 'admin123') {
-      this.authenticated = true;
-      this.currentUser = {
-        username: 'admin',
-        role: 'admin',
-        display_name: 'Administrator'
-      };
-      sessionStorage.setItem(this.AUTH_KEY, 'true');
-      sessionStorage.setItem(this.USER_KEY, JSON.stringify(this.currentUser));
-      return true;
-    }
     return false;
   }
 

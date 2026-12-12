@@ -83,6 +83,7 @@ export function renderHeader(currentPath, store) {
 
 export function bindHeaderEvents(store, router) {
   const header = document.getElementById('site-header');
+  document.body.classList.remove('cd-menu-open');
   const hamburger = document.getElementById('hamburger');
   const mobileNav = document.getElementById('mobile-nav');
 
@@ -120,6 +121,7 @@ export function bindHeaderEvents(store, router) {
     hamburger.addEventListener('click', () => {
       const isOpen = hamburger.classList.toggle('active');
       mobileNav.classList.toggle('active');
+      document.body.classList.toggle('cd-menu-open', isOpen);
       hamburger.setAttribute('aria-expanded', isOpen);
       document.body.style.overflow = isOpen ? 'hidden' : '';
     });
@@ -129,6 +131,7 @@ export function bindHeaderEvents(store, router) {
       link.addEventListener('click', () => {
         hamburger.classList.remove('active');
         mobileNav.classList.remove('active');
+        document.body.classList.remove('cd-menu-open');
         hamburger.setAttribute('aria-expanded', 'false');
         document.body.style.overflow = '';
       });

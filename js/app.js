@@ -64,7 +64,8 @@ async function renderPage(route, params) {
   // Double check session auth asynchronously, but skip if already authenticated
   // (in-memory OR sessionStorage) to avoid a race condition where checkAuth()
   // overwrites freshly-set login state right after a successful login.
-  if (!store.isAuthenticated()) {
+  // Admin and profile pages always ask the server who is signed in (the browser's copy can be edited)
+  if (route.meta.layout === 'admin' || route.path === '/profile' || !store.isAuthenticated()) {
     await store.checkAuth();
   }
 
@@ -72,6 +73,12 @@ async function renderPage(route, params) {
   if (route.meta.layout === 'admin') {
     if (!store.isAuthenticated()) {
       router.navigate('/login');
+      return;
+    }
+    if (store.mustChangePassword) {
+      const { showToast } = window.__cdl_utils || {};
+      if (showToast) showToast('Please change the default password before using the admin pages.', 'error');
+      router.navigate('/profile');
       return;
     }
     if (!store.isAdminOrEditorOrWriter()) {

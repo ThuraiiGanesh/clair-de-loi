@@ -639,3 +639,11 @@
 .sc-upload { cursor: pointer; }
 .sc-img-state { font-style: italic; }
 @media (max-width: 720px) { .sc-fields { grid-template-columns: 1fr; } .sc-sec { padding: 18px 16px; } .sc-head { position: static; } }
+
+/* "New" notice pill: keep the badge inside the pill when the text wraps on phones */
+.op-pill-new { flex: none; line-height: 1.3; }
+.op-pill-text { flex: 1 1 auto; min-width: 0; line-height: 1.35; }
+.op-pill svg { flex: none; }
+@media (max-width: 640px) {
+  .op-pill { display: flex; border-radius: 16px; padding: 8px 14px 8px 8px; gap: 10px; font-size: 13.5px; max-width: 100%; }
+}

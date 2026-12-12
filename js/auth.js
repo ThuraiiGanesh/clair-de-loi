@@ -116,8 +116,10 @@ export function AuthPage(store, router) {
         const { showToast } = window.__cdl_utils || {};
         if (showToast) showToast('Welcome back, ' + store.currentUser.display_name + '!');
         
-        // Redirect based on role
-        if (store.isAdminOrEditorOrWriter()) {
+        // Redirect based on role (the default password must be changed first)
+        if (store.mustChangePassword) {
+          router.navigate('/profile');
+        } else if (store.isAdminOrEditorOrWriter()) {
           router.navigate('/admin');
         } else {
           router.navigate('/profile');
@@ -458,6 +460,16 @@ export function UserProfilePage(store, router) {
       }
     });
 
+    // The seeded admin password must be replaced before the admin pages open
+    if (store.mustChangePassword && tabSecurity && contentSecurity) {
+      tabSecurity.click();
+      const note = document.createElement('p');
+      note.className = 'login-error'; note.id = 'must-change-note';
+      note.style.cssText = 'background:rgba(196,64,64,0.08);border-left:3px solid var(--error);color:var(--error);padding:.75rem 1rem;margin-bottom:1rem;';
+      note.textContent = 'You are using the default password. Choose a new one (at least 8 characters) to open the admin pages.';
+      contentSecurity.prepend(note);
+    }
+
     // Handle Profile Edit Submit
     const editForm = document.getElementById('edit-profile-form');
     const editMsg = document.getElementById('edit-profile-msg');
@@ -547,8 +559,12 @@ export function UserProfilePage(store, router) {
             secMsg.style.display = 'block';
           }
           changePassForm.reset();
+          const wasDefault = store.mustChangePassword;
+          store.mustChangePassword = false;
+          document.getElementById('must-change-note')?.remove();
           const { showToast } = window.__cdl_utils || {};
           if (showToast) showToast('Password changed!');
+          if (wasDefault && store.isAdminOrEditorOrWriter()) setTimeout(() => router.navigate('/admin'), 900);
         } else {
           if (secMsg) {
             secMsg.className = 'login-error';

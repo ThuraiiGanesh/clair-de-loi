@@ -63,6 +63,19 @@ a.cd-bracket:focus-visible, button:focus-visible { outline: 2px solid var(--cd-o
 .cd-lang .lang-dropdown { right: 0; left: auto; }
 .cd-hamburger { display: none; }
 .cd-mobile-nav { background: var(--cd-paper); }
+/* Mobile menu: a full-height sheet under the header bar.
+   (A backdrop blur on the header would trap a fixed child inside the header's 79px box,
+   which is what made the menu links spill over the page; the header uses a solid fill instead.) */
+.site-header.cd-nav, .site-header.cd-nav.scrolled { backdrop-filter: none; -webkit-backdrop-filter: none; background: #EFE7D8; }
+.cd-mobile-nav.mobile-nav-overlay { position: fixed; top: var(--nav-height, 79px); left: 0; right: 0; bottom: 0; height: calc(100dvh - var(--nav-height, 79px));
+  justify-content: flex-start; align-items: stretch; gap: 0; padding: 12px 24px 32px; overflow-y: auto; overscroll-behavior: contain;
+  border-top: 1px solid rgba(122,28,28,.25); z-index: 99; }
+.cd-mobile-nav .mobile-nav-link { display: flex; align-items: center; min-height: 56px; padding: 0 4px; font-size: 18px; border-bottom: 1px solid rgba(122,28,28,.14); text-decoration: none; }
+.cd-mobile-nav .mobile-nav-link.active { color: #9E2820; font-weight: 700; }
+.cd-mobile-nav .cd-mobile-logout { background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; cursor: pointer; width: 100%; }
+.cd-mobile-nav .mobile-lang-pills { margin-top: 24px; justify-content: flex-start; flex-wrap: wrap; }
+body.cd-menu-open { overflow: hidden; }
+@media (min-width: 1081px) { .cd-mobile-nav.mobile-nav-overlay { display: none; } }
 .cd-mobile-nav .mobile-nav-link { font-family: var(--cd-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--cd-ox-dk); }
 .cd-mobile-nav .mobile-nav-link.active { color: var(--cd-ox); }
 .cd-mobile-logout { background: none; border: 0; text-align: left; color: var(--cd-ox) !important; cursor: pointer; padding: 0; font: inherit; }
@@ -231,3 +244,4 @@ a.cd-bracket:focus-visible, button:focus-visible { outline: 2px solid var(--cd-o
 @keyframes cdRvIn { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .cd-rv { opacity: 1; } .cd-rv.is-in { animation: none; } }
 .cd-footer-brand .cd-footer-word { height: 26px; width: auto; }
+body.cd-menu-open #chatbot-widget { display: none; }

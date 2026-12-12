@@ -20,7 +20,15 @@ import psycopg2.errors
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'change-me-in-env')
+# The session secret signs login cookies. It must never be a value anyone can read in the code:
+# SECRET_KEY from the environment is used if set; otherwise a random one is created once and
+# kept in the database (see _load_session_secret below).
+import secrets as _secrets
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or _secrets.token_hex(32)
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = bool(os.environ.get('VERCEL'))
+DEFAULT_PASSWORD = 'admin123'  # the seeded admin password; must be changed before admin pages open
 
 # Load environment variables if .env exists (local dev only)
 env_path = os.path.join(BASE_DIR, '.env')
@@ -46,6 +54,29 @@ if DATABASE_URL:
         initialize_database()
     except Exception as e:
         print(f"WARNING: Database auto-initialization failed: {e}", flush=True)
+
+
+def _load_session_secret():
+    """One random secret shared by every server instance, created on first start and stored in the database."""
+    if os.environ.get('SECRET_KEY') or not DATABASE_URL:
+        return
+    try:
+        url = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+        conn = psycopg2.connect(url)
+        cur = conn.cursor()
+        cur.execute("""CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL,
+                       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""")
+        cur.execute("INSERT INTO site_settings (key, value) VALUES ('session_secret', %s) ON CONFLICT (key) DO NOTHING",
+                    (_secrets.token_hex(32),))
+        cur.execute("SELECT value FROM site_settings WHERE key = 'session_secret'")
+        app.config['SECRET_KEY'] = cur.fetchone()[0]
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"WARNING: could not load the session secret from the database: {e}", flush=True)
+
+
+_load_session_secret()
 
 # ─── DATABASE CONNECTION ───────────────────────────────────────────
 def get_db():
@@ -118,6 +149,9 @@ def login_required(f):
     def decorated_function(*args, **kwargs):
         if not session.get('authenticated') or session.get('role') not in ('admin', 'editor', 'writer'):
             return jsonify({'error': 'Unauthorized access'}), 401
+        if session.get('must_change_pw'):
+            return jsonify({'error': 'Please change the default password first (Profile → Security).',
+                            'must_change_password': True}), 403
         return f(*args, **kwargs)
     return decorated_function
 
@@ -233,8 +267,14 @@ def login():
         session['role'] = user['role']
         session['display_name'] = user['display_name']
         session['email'] = user.get('email', '')
+        must_change = check_password_hash(user['password_hash'], DEFAULT_PASSWORD)
+        if must_change:
+            session['must_change_pw'] = True
+        else:
+            session.pop('must_change_pw', None)
         return jsonify({
             'success': True,
+            'must_change_password': must_change,
             'message': 'Logged in successfully',
             'user': {
                 'id': user['id'],
@@ -272,6 +312,7 @@ def check_auth():
         
     return jsonify({
         'authenticated': True,
+        'must_change_password': bool(session.get('must_change_pw')),
         'user': user
     })
 
@@ -347,8 +388,10 @@ def change_password():
 
     if not current_password or not new_password:
         return jsonify({'error': 'Both current and new password are required'}), 400
-    if len(new_password) < 6:
-        return jsonify({'error': 'New password must be at least 6 characters'}), 400
+    if len(new_password) < 8:
+        return jsonify({'error': 'New password must be at least 8 characters'}), 400
+    if new_password == DEFAULT_PASSWORD or new_password == current_password:
+        return jsonify({'error': 'Please choose a new password that is different from the old one'}), 400
 
     conn = get_db()
     user = fetchone(conn, "SELECT password_hash FROM users WHERE id = %s", (session['user_id'],))
@@ -361,6 +404,7 @@ def change_password():
     execute(conn, "UPDATE users SET password_hash = %s WHERE id = %s", (pwd_hash, session['user_id']))
     conn.commit()
     conn.close()
+    session.pop('must_change_pw', None)
 
     return jsonify({'success': True, 'message': 'Password changed successfully'})
 
